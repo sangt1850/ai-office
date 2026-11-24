@@ -6,11 +6,34 @@ export function normalizePath(p: string): string {
   return path.resolve(p).replace(/\\/g, '/');
 }
 
-function findClaudeBin(configBin: string): string {
-  if (process.env['CLAUDE_BIN']) return process.env['CLAUDE_BIN'];
+/** Resolve the .cmd wrapper to its underlying node + cli.js to avoid shell:true. */
+function resolveClaudeCliJs(cmdPath: string): string | null {
+  try {
+    const content = fs.readFileSync(cmdPath, 'utf-8');
+    // claude.cmd pattern: "%_prog%" "%dp0%\node_modules\@anthropic-ai\claude-code\cli.js" %*
+    const match = /"%dp0%\\([^"]+\.js)"/.exec(content);
+    if (match?.[1]) {
+      const cliJs = path.join(path.dirname(cmdPath), match[1]);
+      if (fs.existsSync(cliJs)) return cliJs;
+    }
+  } catch { /* fall through */ }
+  return null;
+}
+
+interface ResolvedBin {
+  bin: string;
+  args: string[];  // prepended args (e.g. [cli.js] when using node directly)
+  needsShell: boolean;
+}
+
+function findClaudeBin(configBin: string): ResolvedBin {
+  if (process.env['CLAUDE_BIN']) {
+    // CLAUDE_BIN may be "node --import tsx/esm /path/to/script" — split into bin + args
+    const parts = process.env['CLAUDE_BIN'].split(/\s+/);
+    return { bin: parts[0]!, args: parts.slice(1), needsShell: false };
+  }
 
   if (process.platform === 'win32') {
-    // On Windows, try .cmd extension
     const cmdBin = configBin.endsWith('.cmd') ? configBin : `${configBin}.cmd`;
 
     // Check common locations
@@ -18,13 +41,21 @@ function findClaudeBin(configBin: string): string {
       ? path.join(process.env['APPDATA'], 'npm', cmdBin)
       : null;
 
-    if (npmGlobal && fs.existsSync(npmGlobal)) return npmGlobal;
+    const cmdPath = npmGlobal && fs.existsSync(npmGlobal) ? npmGlobal : null;
 
-    // Try PATH as-is (which on Windows resolves .cmd)
-    return cmdBin;
+    if (cmdPath) {
+      // Try to resolve underlying cli.js to avoid shell:true entirely
+      const cliJs = resolveClaudeCliJs(cmdPath);
+      if (cliJs) {
+        return { bin: process.execPath, args: [cliJs], needsShell: false };
+      }
+      return { bin: cmdPath, args: [], needsShell: true };
+    }
+
+    return { bin: cmdBin, args: [], needsShell: true };
   }
 
-  return configBin;
+  return { bin: configBin, args: [], needsShell: false };
 }
 
 export interface SpawnResult {
@@ -36,7 +67,7 @@ export function spawnClaude(
   args: string[],
   opts: { cwd?: string; env?: Record<string, string>; configBin?: string } = {},
 ): SpawnResult {
-  const bin = findClaudeBin(opts.configBin ?? 'claude');
+  const resolved = findClaudeBin(opts.configBin ?? 'claude');
 
   const spawnOpts: SpawnOptions = {
     cwd: opts.cwd,
@@ -48,20 +79,21 @@ export function spawnClaude(
       PYTHONIOENCODING: 'utf-8',
     },
     windowsHide: true,
-    // On Windows, .cmd files need shell:true but that breaks args with spaces.
-    // Instead, invoke cmd.exe directly and quote args properly.
-    ...(process.platform === 'win32'
-      ? { shell: true, windowsVerbatimArguments: true }
-      : {}),
   };
 
-  // On Windows with shell:true, manually quote args containing spaces/special chars
-  const finalArgs = process.platform === 'win32'
-    ? args.map(a => /[\s"&|<>^()]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)
-    : args;
+  // Prefer direct node invocation (no shell) for clean arg passing & encoding.
+  // Fall back to shell:true only when we must run a .cmd wrapper.
+  let finalArgs = [...resolved.args, ...args];
 
-  const child = cpSpawn(bin, finalArgs, spawnOpts);
-  return { process: child, bin };
+  if (resolved.needsShell) {
+    spawnOpts.shell = true;
+    spawnOpts.windowsVerbatimArguments = true;
+    // Manually quote args containing spaces/special chars for cmd.exe
+    finalArgs = finalArgs.map(a => /[\s"&|<>^()]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
+  }
+
+  const child = cpSpawn(resolved.bin, finalArgs, spawnOpts);
+  return { process: child, bin: resolved.bin };
 }
 
 export async function killProcessTree(pid: number): Promise<void> {
