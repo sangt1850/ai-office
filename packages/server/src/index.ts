@@ -31,7 +31,19 @@ async function main() {
     console.error('[ai-office] recovery error (non-fatal):', err);
   }
 
-  const app = Fastify({ logger: false });
+  const app = Fastify({
+    logger: false,
+    // Allow empty body with Content-Type: application/json (DELETE, POST without body)
+    ajv: { customOptions: { coerceTypes: true } },
+  });
+
+  // Accept empty body for JSON content-type (browsers/clients may send it on DELETE/POST)
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    const str = (body as string).trim();
+    if (!str) { done(null, undefined); return; }
+    try { done(null, JSON.parse(str)); }
+    catch (err) { done(err as Error, undefined); }
+  });
 
   await app.register(cors, { origin: true });
   await app.register(websocket);
