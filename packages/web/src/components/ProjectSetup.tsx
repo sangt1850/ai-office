@@ -118,7 +118,7 @@ export function ProjectSetup({ onCreated }: Props) {
             ))}
             <span className="ml-2 text-[13px] text-zinc-500">
               {step === 1 && '프로젝트 등록'}
-              {step === 2 && '저장소 선택'}
+              {step === 2 && '에이전트 선택'}
               {step === 3 && '완료'}
             </span>
           </div>
@@ -197,7 +197,7 @@ export function ProjectSetup({ onCreated }: Props) {
           <div>
             <div className="mb-3 flex items-center justify-between">
               <span className="text-[13px] font-medium text-zinc-300">
-                발견된 저장소 {candidates.length}개
+                발견된 에이전트 {candidates.length}개
               </span>
               <button
                 onClick={() => {
@@ -215,7 +215,7 @@ export function ProjectSetup({ onCreated }: Props) {
 
             {candidates.length === 0 ? (
               <div className="py-8 text-center text-[13px] text-zinc-500">
-                발견된 저장소가 없습니다
+                발견된 에이전트가 없습니다
               </div>
             ) : (
               <div className="space-y-1.5 max-h-[280px] overflow-y-auto mb-4">
@@ -261,7 +261,7 @@ export function ProjectSetup({ onCreated }: Props) {
                 className="flex-1 py-2.5 rounded-md bg-zinc-700 text-zinc-100 text-[14px] font-medium
                   hover:bg-zinc-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                {loading ? '저장 중…' : `${selected.size}개 저장소 확정`}
+                {loading ? '저장 중…' : `${selected.size}개 에이전트 확정`}
               </button>
             </div>
           </div>

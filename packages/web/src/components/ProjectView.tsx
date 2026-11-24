@@ -210,7 +210,7 @@ export function ProjectView({ projectId, wsEvent }: Props) {
           {/* Units info */}
           {units.length > 0 && (
             <div className="ml-auto flex items-center gap-2">
-              <span className="text-[13px] text-zinc-600">저장소</span>
+              <span className="text-[13px] text-zinc-600">에이전트</span>
               {units.slice(0, 3).map((u) => (
                 <span key={u.id} className="text-[13px] text-zinc-500 font-mono">{u.name}</span>
               ))}

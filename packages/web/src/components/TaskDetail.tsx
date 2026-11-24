@@ -564,7 +564,7 @@ export function TaskDetail({ taskId }: Props) {
                 {STATUS_LABEL[task.status] ?? task.status}
               </span>
             </PropRow>
-            <PropRow label="저장소">
+            <PropRow label="에이전트">
               <span className="text-[13px] font-mono text-zinc-400 truncate">{task.unitId.slice(0, 8)}</span>
             </PropRow>
             <PropRow label="출처">

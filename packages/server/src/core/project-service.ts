@@ -65,8 +65,27 @@ export async function deleteProject(id: string): Promise<void> {
     await cleanupUnit(unit.id);
   }
 
-  // Archive instead of hard delete to preserve history
-  db.prepare(`UPDATE project SET archived_at = datetime('now') WHERE id = ?`).run(id);
+  // Delete all related data (threads → messages, tasks → task_events, units, sessions, shared_history)
+  const threadIds = db.prepare(`SELECT id FROM thread WHERE project_id = ?`).all(id) as Array<{ id: string }>;
+  for (const t of threadIds) {
+    db.prepare(`DELETE FROM message WHERE thread_id = ?`).run(t.id);
+  }
+  db.prepare(`DELETE FROM thread WHERE project_id = ?`).run(id);
+
+  const unitIds = units.map(u => u.id);
+  for (const uid of unitIds) {
+    const taskIds = db.prepare(`SELECT id FROM task WHERE unit_id = ?`).all(uid) as Array<{ id: string }>;
+    for (const t of taskIds) {
+      db.prepare(`DELETE FROM task_event WHERE task_id = ?`).run(t.id);
+      db.prepare(`DELETE FROM permission_req WHERE task_id = ?`).run(t.id);
+    }
+    db.prepare(`DELETE FROM task WHERE unit_id = ?`).run(uid);
+    db.prepare(`DELETE FROM session WHERE unit_id = ?`).run(uid);
+    db.prepare(`DELETE FROM permission_rule WHERE unit_id = ?`).run(uid);
+  }
+  db.prepare(`DELETE FROM unit WHERE project_id = ?`).run(id);
+  db.prepare(`DELETE FROM shared_history WHERE project_id = ?`).run(id);
+  db.prepare(`DELETE FROM project WHERE id = ?`).run(id);
 }
 
 export async function deleteUnit(unitId: string): Promise<void> {
