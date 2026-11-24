@@ -307,12 +307,13 @@ export async function startTask(taskId: string): Promise<void> {
 
   // Listen for events: tool tracking, circuit breaker, changed files
   const unsub = eventBus.on(`runner:${sessionId}:event`, (e) => {
-    const event = e as { t: string; text?: string; costUsd?: number; tool?: string; input?: unknown; isError?: boolean };
+    const event = e as { t: string; text?: string; costUsd?: number; name?: string; input?: unknown; isError?: boolean };
 
     // Track tool_use for file collection and circuit breaker
-    if (event.t === 'tool_use' && event.tool) {
+    // AgentEvent tool_use has { t: 'tool_use', name, input } — NOT 'tool'
+    if (event.t === 'tool_use' && event.name) {
       // Circuit breaker: repeated tool+input
-      const cbMsg = circuitBreaker.trackToolUse(taskId, event.tool, event.input ?? null);
+      const cbMsg = circuitBreaker.trackToolUse(taskId, event.name, event.input ?? null);
       if (cbMsg) {
         const runner2 = sessionManager.getRunner(sessionId);
         runner2?.inject(cbMsg);
@@ -320,7 +321,7 @@ export async function startTask(taskId: string): Promise<void> {
       }
 
       // Track file edits (Edit, Write, MultiEdit)
-      if (['Edit', 'Write', 'MultiEdit'].includes(event.tool) && event.input) {
+      if (['Edit', 'Write', 'MultiEdit'].includes(event.name) && event.input) {
         const inp = event.input as Record<string, unknown>;
         const filePath = inp['file_path'] as string | undefined;
         if (filePath) {
