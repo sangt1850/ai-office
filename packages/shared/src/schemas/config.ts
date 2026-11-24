@@ -10,7 +10,7 @@ export const ClaudeConfigSchema = z.object({
   bin: z.string().default('claude'),
   orchestratorModel: z.string().default('sonnet'),
   unitModel: z.string().default('sonnet'),
-  unitEffort: z.enum(['low', 'medium', 'high']).default('low'),
+  unitEffort: z.enum(['low', 'medium', 'high']).default('medium'),
   oneshotModel: z.string().default('haiku'),
   idleKillMin: z.number().default(10),
   extraArgs: z.array(z.string()).default([]),
