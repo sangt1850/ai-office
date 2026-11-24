@@ -64,10 +64,30 @@ export function Sidebar({ doctor, onAddProject }: Props) {
         )}
       </div>
 
+      {/* Office menu (above projects) */}
+      {!collapsed ? (
+        <div className="px-2 pt-3 pb-1">
+          <div className="flex items-center gap-2 h-9 px-3 rounded-md text-zinc-500 cursor-default">
+            <span className="text-[14px]">🏢</span>
+            <span className="text-[14px] text-zinc-400">오피스</span>
+            <span className="ml-auto text-[11px] text-zinc-600 bg-zinc-800 px-1.5 py-0.5 rounded">개발예정</span>
+          </div>
+        </div>
+      ) : (
+        <div className="px-1 pt-2">
+          <div
+            className="w-full flex items-center justify-center h-9 rounded-md text-zinc-500 text-[14px]"
+            title="오피스 (개발예정)"
+          >
+            🏢
+          </div>
+        </div>
+      )}
+
       {/* Project list */}
       <div className="flex-1 overflow-y-auto">
         {!collapsed && (
-          <div className="px-3 pt-3 pb-1">
+          <div className="px-3 pt-2 pb-1">
             <span className="text-[13px] font-semibold text-zinc-500 uppercase tracking-wider">
               프로젝트
             </span>

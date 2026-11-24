@@ -14,7 +14,6 @@ interface Props {
 const TABS: { id: ProjectTab; label: string }[] = [
   { id: 'chat',   label: '대화' },
   { id: 'todo',   label: '할일' },
-  { id: 'office', label: '오피스' },
   { id: 'runs',   label: '실행기록' },
 ];
 
@@ -231,10 +230,7 @@ export function ProjectView({ projectId, wsEvent }: Props) {
         {activeTab === 'todo' && (
           <Placeholder text="작업이 생기면 할일 목록에 표시됩니다" />
         )}
-        {activeTab === 'office' && (
-          <Placeholder text="오피스 화면은 개발 예정입니다" />
-        )}
-        {activeTab === 'runs' && (
+{activeTab === 'runs' && (
           <Placeholder text="실행 기록이 여기에 표시됩니다" />
         )}
       </div>

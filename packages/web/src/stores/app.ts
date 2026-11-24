@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type ProjectTab = 'chat' | 'todo' | 'office' | 'runs';
+export type ProjectTab = 'chat' | 'todo' | 'runs';
 
 export interface OrchStep {
   tool: string;
