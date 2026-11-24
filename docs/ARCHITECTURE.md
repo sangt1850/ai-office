@@ -488,7 +488,7 @@ DROP\s+(DATABASE|TABLE)|TRUNCATE\s+TABLE
 |---|---|
 | Focus unit이면 오케 생략 | 기본 동작 |
 | 오케 모델 | sonnet (`/plan opus`로 일시 변경) |
-| unit 모델 / effort | sonnet / low |
+| unit 모델 / effort | sonnet / medium |
 | oneshot | haiku |
 | unit 내부 서브에이전트 | 금지 |
 | 오케에 주입하는 결과 | 요약 300토큰 이내, diff 없음 |
@@ -555,7 +555,7 @@ claude:
   bin: claude                  # Windows는 claude.cmd 자동 탐색
   orchestratorModel: sonnet
   unitModel: sonnet
-  unitEffort: low
+  unitEffort: medium
   oneshotModel: haiku
   idleKillMin: 10
   extraArgs: []
