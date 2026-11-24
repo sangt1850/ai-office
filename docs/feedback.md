@@ -16,7 +16,9 @@
 
 **증상**: 커밋이 없는 repo에서 `git rev-parse HEAD` 실패 → baseHead 빈 문자열 → diff/revert 불가.
 
-**수정**: 초기 커밋을 만들어 해결. git-service에서 HEAD 없는 경우 graceful 처리 필요.
+**수정**: 초기 커밋을 만들어 우회. git-service의 getDiff에서 빈 baseHead를 graceful 처리 추가 완료 (모든 파일을 added로 표시).
+
+**상태**: 해결됨.
 
 ### [Medium] changed_files 수집 누락
 

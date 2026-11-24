@@ -109,7 +109,7 @@
 
 - [ ] 실제 업무에 사용하고 불편한 점을 `docs/feedback.md`에 기록
 - [ ] Runs 화면 없이 DB 쿼리로 역할별 사용량 확인 → 오케 비용이 예상보다 크면 10.2 기본값 조정
-- [ ] 프로젝트/Unit 삭제 시 연쇄 정리: unit 제거 → running 작업 취소, 큐 비우기, 세션 종료. 프로젝트 아카이브 → 모든 에이전트 종료, 미완료 작업 cancelled 처리
+- [x] 프로젝트/Unit 삭제 시 연쇄 정리: unit 제거 → running 작업 취소, 큐 비우기, 세션 종료. 프로젝트 아카이브 → 모든 에이전트 종료, 미완료 작업 cancelled 처리 — deleteUnit/deleteProject에 cleanupUnit 구현, DELETE /api/units/:id 추가
 - [ ] P5 이후 우선순위를 사용자와 다시 정한다
 
 ---
