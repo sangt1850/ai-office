@@ -47,12 +47,20 @@ export function spawnClaude(
       LANG: 'en_US.UTF-8',
       PYTHONIOENCODING: 'utf-8',
     },
-    // On Windows, use shell for .cmd files
-    shell: process.platform === 'win32',
     windowsHide: true,
+    // On Windows, .cmd files need shell:true but that breaks args with spaces.
+    // Instead, invoke cmd.exe directly and quote args properly.
+    ...(process.platform === 'win32'
+      ? { shell: true, windowsVerbatimArguments: true }
+      : {}),
   };
 
-  const child = cpSpawn(bin, args, spawnOpts);
+  // On Windows with shell:true, manually quote args containing spaces/special chars
+  const finalArgs = process.platform === 'win32'
+    ? args.map(a => /[\s"&|<>^()]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)
+    : args;
+
+  const child = cpSpawn(bin, finalArgs, spawnOpts);
   return { process: child, bin };
 }
 
