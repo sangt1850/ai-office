@@ -10,6 +10,7 @@ export function registerHealthRoutes(app: FastifyInstance): void {
       uptime: Math.floor((Date.now() - startTime) / 1000),
       startedAt: new Date(startTime).toISOString(),
       version: '0.0.1',
+      nodeVersion: process.version,
     };
   });
 
