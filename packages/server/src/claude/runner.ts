@@ -59,6 +59,11 @@ export class ClaudeRunner {
     const config = loadConfig();
     const args = this.buildArgs(config, prompt);
 
+    // Debug: log args (excluding prompt body for brevity)
+    const debugArgs = args.map((a, i) => args[i - 1] === '-p' ? '<prompt>' : (args[i - 1] === '--append-system-prompt' ? '<system-prompt>' : a));
+    console.log(`[runner] start session=${this.sessionId} args=`, debugArgs.filter(a => a !== '<prompt>' && a !== '<system-prompt>').join(' '));
+    console.log(`[runner] has systemPrompt=${!!this.options.systemPrompt}, effort=${this.options.effort}, disallowed=${this.options.disallowedTools?.join(',')}`);
+
     const { process: child } = spawnClaude(args, {
       cwd: this.options.cwd,
       configBin: config.claude.bin,

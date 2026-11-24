@@ -273,11 +273,15 @@ export async function startTask(taskId: string): Promise<void> {
   if (!task) throw new Error(`Task not found: ${taskId}`);
 
   const db = getDb();
-  const unitRow = db.prepare(`SELECT path FROM unit WHERE id = ?`).get(task.unitId);
+  const unitRow = db.prepare(`SELECT name, path FROM unit WHERE id = ?`).get(task.unitId);
   if (!unitRow) throw new Error(`Unit not found: ${task.unitId}`);
 
   const config = loadConfig();
   const unitPath = unitRow['path'] as string;
+  const unitName = unitRow['name'] as string;
+
+  // Build unit system prompt (ARCH 6.2)
+  const systemPrompt = buildUnitSystemPrompt(unitName, unitPath);
 
   const runner = await sessionManager.startSession(
     {
@@ -285,6 +289,8 @@ export async function startTask(taskId: string): Promise<void> {
       model: config.claude.unitModel,
       effort: config.claude.unitEffort,
       kind: 'unit',
+      systemPrompt,
+      disallowedTools: ['AskUserQuestion', 'Task', 'Agent'],
     },
     task.prompt,
   );
@@ -646,4 +652,45 @@ export async function getTaskDiff(taskId: string): Promise<
   if (!baseHead || files.length === 0) return [];
 
   return getDiff(unitRow.path, baseHead, files);
+}
+
+// ---------------------------------------------------------------------------
+// Unit system prompt (ARCH 6.2)
+// ---------------------------------------------------------------------------
+
+function buildUnitSystemPrompt(unitName: string, unitPath: string): string {
+  const lines: string[] = [
+    `You are the developer for the "${unitName}" unit.`,
+    `Your working directory is: ${unitPath}`,
+    '',
+    'Rules:',
+    '- Do NOT modify files outside your working directory.',
+    '- Read .aioffice/map.md first to understand the codebase structure before making changes.',
+    '- If an API contract or type is unclear, do NOT guess — ask via ask_lead.',
+    '- Do NOT run git push, deploy, or delete databases.',
+    '- Commits will be handled by the user.',
+    '',
+    'When you finish, end with this format:',
+    '## 요약',
+    '- 변경: ...',
+    '- 확인한 것: ...',
+    '- 남은 것/주의: ...',
+    '## notes',
+    '- (things the next task should know, 0-3 lines, omit if none)',
+  ];
+
+  // Try to load profile, notes, map
+  for (const fileName of ['profile.md', 'notes.md', 'map.md']) {
+    const filePath = path.join(unitPath, '.aioffice', fileName);
+    try {
+      if (fs.existsSync(filePath)) {
+        const content = fs.readFileSync(filePath, 'utf-8').trim();
+        if (content) {
+          lines.push('', `--- ${fileName} ---`, content);
+        }
+      }
+    } catch { /* ignore read errors */ }
+  }
+
+  return lines.join('\n');
 }
