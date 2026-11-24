@@ -9,6 +9,12 @@ interface ScanCandidate {
   stack: string | null;
 }
 
+const ROLE_AGENTS = [
+  { id: 'planner',  icon: '📋', label: '기획',    desc: '요구사항 분석·문서 작성' },
+  { id: 'tester',   icon: '🧪', label: '테스터',  desc: '테스트 작성·실행' },
+  { id: 'reviewer', icon: '🔍', label: '리뷰어',  desc: '코드 리뷰·품질 점검' },
+] as const;
+
 interface Props {
   onCreated: (project: Project) => void;
 }
@@ -22,6 +28,7 @@ export function ProjectSetup({ onCreated }: Props) {
   const [project, setProject] = useState<Project | null>(null);
   const [candidates, setCandidates] = useState<ScanCandidate[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectedRoles, setSelectedRoles] = useState<Set<string>>(new Set());
   const [showBrowser, setShowBrowser] = useState(false);
 
   async function handleCreate() {
@@ -63,6 +70,14 @@ export function ProjectSetup({ onCreated }: Props) {
         method: 'PUT',
         body: JSON.stringify({ units }),
       });
+
+      // Create selected role agents
+      for (const role of selectedRoles) {
+        await api(`/api/projects/${project.id}/agents`, {
+          method: 'POST',
+          body: JSON.stringify({ role }),
+        });
+      }
 
       onCreated(project);
     } catch (e) {
@@ -248,6 +263,37 @@ export function ProjectSetup({ onCreated }: Props) {
               </div>
             )}
 
+            {/* Role agents */}
+            <div className="mb-3 mt-4">
+              <span className="text-[13px] font-medium text-zinc-300">
+                역할 에이전트 (선택)
+              </span>
+              <p className="text-[12px] text-zinc-500 mt-0.5">코드 외 작업을 담당하는 에이전트를 추가합니다</p>
+            </div>
+            <div className="flex gap-2 mb-4">
+              {ROLE_AGENTS.map((r) => {
+                const isOn = selectedRoles.has(r.id);
+                return (
+                  <button
+                    key={r.id}
+                    onClick={() => setSelectedRoles((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(r.id)) next.delete(r.id); else next.add(r.id);
+                      return next;
+                    })}
+                    className={`flex-1 flex flex-col items-center gap-1 px-3 py-3 rounded-lg border transition-colors
+                      ${isOn
+                        ? 'border-blue-500/50 bg-blue-900/20 text-blue-300'
+                        : 'border-zinc-700 bg-zinc-900/50 text-zinc-500 hover:border-zinc-600 hover:text-zinc-300'}`}
+                  >
+                    <span className="text-[18px]">{r.icon}</span>
+                    <span className="text-[13px] font-medium">{r.label}</span>
+                    <span className="text-[11px] opacity-70">{r.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="flex gap-2">
               <button
                 onClick={() => setStep(1)}
@@ -261,7 +307,7 @@ export function ProjectSetup({ onCreated }: Props) {
                 className="flex-1 py-2.5 rounded-md bg-zinc-700 text-zinc-100 text-[14px] font-medium
                   hover:bg-zinc-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                {loading ? '저장 중…' : `${selected.size}개 에이전트 확정`}
+                {loading ? '저장 중…' : `${selected.size + selectedRoles.size}개 에이전트 확정`}
               </button>
             </div>
           </div>

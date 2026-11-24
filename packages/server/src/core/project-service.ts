@@ -26,6 +26,7 @@ function rowToUnit(row: Record<string, unknown>): Unit {
     path: row['path'] as string,
     kind: row['kind'] as Unit['kind'],
     stack: (row['stack'] as string | null) ?? null,
+    role: (row['role'] as Unit['role']) ?? null,
     status: (row['status'] as Unit['status']) ?? 'idle',
     createdAt: row['created_at'] as string,
   };
@@ -166,3 +167,26 @@ export function listUnits(projectId: string): Unit[] {
   const db = getDb();
   return db.prepare(`SELECT * FROM unit WHERE project_id = ? ORDER BY created_at ASC`).all(projectId).map(rowToUnit);
 }
+
+export function createRoleAgent(projectId: string, role: string, name?: string): Unit {
+  const db = getDb();
+  const project = getProject(projectId);
+  if (!project) throw new Error(`Project not found: ${projectId}`);
+
+  const id = randomUUID();
+  const agentName = name ?? roleDefaults[role]?.name ?? role;
+
+  db.prepare(
+    `INSERT INTO unit (id, project_id, name, path, kind, role) VALUES (?, ?, ?, ?, 'role', ?)`,
+  ).run(id, projectId, agentName, project.rootPath, role);
+
+  const row = db.prepare(`SELECT * FROM unit WHERE id = ?`).get(id);
+  return rowToUnit(row!);
+}
+
+/** Preset role definitions */
+const roleDefaults: Record<string, { name: string }> = {
+  planner:  { name: '기획' },
+  tester:   { name: '테스터' },
+  reviewer: { name: '리뷰어' },
+};

@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
-export const UnitKind = z.enum(['git', 'subdir', 'docs']);
+export const UnitKind = z.enum(['git', 'subdir', 'docs', 'role']);
 export type UnitKind = z.infer<typeof UnitKind>;
+
+export const AgentRole = z.enum(['planner', 'tester', 'reviewer']);
+export type AgentRole = z.infer<typeof AgentRole>;
 
 export const UnitStatus = z.enum(['idle', 'running', 'takeover', 'paused', 'error']);
 export type UnitStatus = z.infer<typeof UnitStatus>;
@@ -37,6 +40,7 @@ export const UnitSchema = z.object({
   path: z.string(),
   kind: UnitKind,
   stack: z.string().nullable(),
+  role: AgentRole.nullable().optional(),
   status: UnitStatus,
   createdAt: z.string(),
 });

@@ -273,15 +273,25 @@ export async function startTask(taskId: string): Promise<void> {
   if (!task) throw new Error(`Task not found: ${taskId}`);
 
   const db = getDb();
-  const unitRow = db.prepare(`SELECT name, path FROM unit WHERE id = ?`).get(task.unitId);
+  const unitRow = db.prepare(`SELECT name, path, kind, role FROM unit WHERE id = ?`).get(task.unitId);
   if (!unitRow) throw new Error(`Unit not found: ${task.unitId}`);
 
   const config = loadConfig();
   const unitPath = unitRow['path'] as string;
   const unitName = unitRow['name'] as string;
+  const unitKind = unitRow['kind'] as string;
+  const unitRole = unitRow['role'] as string | null;
 
-  // Build unit system prompt (ARCH 6.2)
-  const systemPrompt = buildUnitSystemPrompt(unitName, unitPath);
+  // Build system prompt based on agent type
+  const isRoleAgent = unitKind === 'role' && unitRole;
+  const systemPrompt = isRoleAgent
+    ? buildRoleSystemPrompt(unitRole, unitName, unitPath)
+    : buildUnitSystemPrompt(unitName, unitPath);
+
+  // Role agents: reviewer can't edit, planner can only write docs
+  const disallowedTools = isRoleAgent && unitRole === 'reviewer'
+    ? ['AskUserQuestion', 'Task', 'Agent', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash']
+    : ['AskUserQuestion', 'Task', 'Agent'];
 
   const runner = await sessionManager.startSession(
     {
@@ -290,7 +300,7 @@ export async function startTask(taskId: string): Promise<void> {
       effort: config.claude.unitEffort,
       kind: 'unit',
       systemPrompt,
-      disallowedTools: ['AskUserQuestion', 'Task', 'Agent'],
+      disallowedTools,
     },
     task.prompt,
   );
@@ -706,4 +716,67 @@ function buildUnitSystemPrompt(unitName: string, unitPath: string): string {
   }
 
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// Role agent system prompts
+// ---------------------------------------------------------------------------
+
+const ROLE_PROMPTS: Record<string, string> = {
+  planner: `You are the planner/PM for this project.
+Your job is to analyze requirements, create specifications, and write planning documents.
+You do NOT write code. You write markdown documents (.md) in the project root or docs/ folder.
+
+When given a feature request:
+1. Analyze the requirements and break them into tasks
+2. Identify which code units need to be changed
+3. Define acceptance criteria
+4. Write the plan as a markdown document
+
+Output format:
+## 요약
+- 작성한 문서: ...
+- 주요 결정: ...
+- 남은 것/주의: ...`,
+
+  tester: `You are the QA tester for this project.
+Your job is to review code changes, write test scenarios, and run existing tests.
+You can READ all code but should only WRITE test files.
+
+When given a task:
+1. Understand what was changed (read diffs, source files)
+2. Identify edge cases and potential bugs
+3. Write or update test files
+4. Run existing test commands if available
+
+Output format:
+## 요약
+- 테스트 결과: ...
+- 발견한 문제: ...
+- 남은 것/주의: ...`,
+
+  reviewer: `You are the code reviewer for this project.
+Your job is to review code quality, find bugs, and suggest improvements.
+You do NOT modify code. You write review comments as a markdown report.
+
+When reviewing:
+1. Read the changed files
+2. Check for bugs, security issues, performance problems
+3. Verify coding conventions are followed
+4. Write a review report
+
+Output format:
+## 요약
+- 리뷰 결과: 승인/수정요청
+- 주요 피드백: ...
+- 남은 것/주의: ...`,
+};
+
+function buildRoleSystemPrompt(role: string, unitName: string, projectRootPath: string): string {
+  const base = ROLE_PROMPTS[role] ?? `You are the ${role} agent for this project.`;
+  return `${base}
+
+Your name is "${unitName}".
+Project root: ${projectRootPath}
+Respond in Korean (한국어).`;
 }

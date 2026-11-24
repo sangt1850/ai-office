@@ -11,6 +11,13 @@ interface Props {
   wsEvent: WsEvent | null;
 }
 
+function roleIcon(role?: string | null): string {
+  if (role === 'planner') return '📋';
+  if (role === 'tester') return '🧪';
+  if (role === 'reviewer') return '🔍';
+  return '🤖';
+}
+
 const TABS: { id: ProjectTab; label: string }[] = [
   { id: 'chat',   label: '대화' },
   { id: 'todo',   label: '할일' },
@@ -211,11 +218,14 @@ export function ProjectView({ projectId, wsEvent }: Props) {
           {units.length > 0 && (
             <div className="ml-auto flex items-center gap-2">
               <span className="text-[13px] text-zinc-600">에이전트</span>
-              {units.slice(0, 3).map((u) => (
-                <span key={u.id} className="text-[13px] text-zinc-500 font-mono">{u.name}</span>
+              {units.slice(0, 5).map((u) => (
+                <span key={u.id} className="text-[13px] text-zinc-500 font-mono flex items-center gap-0.5">
+                  {u.kind === 'role' && <span className="text-[12px]">{roleIcon(u.role)}</span>}
+                  {u.name}
+                </span>
               ))}
-              {units.length > 3 && (
-                <span className="text-[13px] text-zinc-600">+{units.length - 3}</span>
+              {units.length > 5 && (
+                <span className="text-[13px] text-zinc-600">+{units.length - 5}</span>
               )}
             </div>
           )}

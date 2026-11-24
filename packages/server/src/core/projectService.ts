@@ -10,4 +10,5 @@ export {
   addGitExclude,
   getUnit,
   listUnits,
+  createRoleAgent,
 } from './project-service.js';
