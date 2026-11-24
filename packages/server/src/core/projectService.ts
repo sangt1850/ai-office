@@ -4,6 +4,7 @@ export {
   getProject,
   listProjects,
   deleteProject,
+  deleteUnit,
   scanUnits,
   confirmUnits,
   addGitExclude,

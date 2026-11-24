@@ -4,6 +4,8 @@ import path from 'node:path';
 import { getDb } from '../db/index.js';
 import { normalizePath } from '../platform/index.js';
 import { scanUnitsFromDir, type UnitCandidate } from './unit-scanner.js';
+import { cancelTask } from './task-service.js';
+import { sessionManager } from '../claude/index.js';
 import type { Project, Unit } from '@ai-office/shared';
 
 function rowToProject(row: Record<string, unknown>): Project {
@@ -54,10 +56,49 @@ export function listProjects(): Project[] {
   return db.prepare(`SELECT * FROM project WHERE archived_at IS NULL ORDER BY created_at DESC`).all().map(rowToProject);
 }
 
-export function deleteProject(id: string): void {
+export async function deleteProject(id: string): Promise<void> {
   const db = getDb();
+
+  // Cancel all in-flight tasks and stop sessions for this project's units
+  const units = listUnits(id);
+  for (const unit of units) {
+    await cleanupUnit(unit.id);
+  }
+
   // Archive instead of hard delete to preserve history
   db.prepare(`UPDATE project SET archived_at = datetime('now') WHERE id = ?`).run(id);
+}
+
+export async function deleteUnit(unitId: string): Promise<void> {
+  await cleanupUnit(unitId);
+  const db = getDb();
+  db.prepare(`DELETE FROM unit WHERE id = ?`).run(unitId);
+}
+
+/** Cancel running tasks, clear queue, stop sessions for a unit. */
+async function cleanupUnit(unitId: string): Promise<void> {
+  const db = getDb();
+
+  // Find all non-terminal tasks for this unit
+  const tasks = db.prepare(
+    `SELECT id, session_id FROM task WHERE unit_id = ? AND status IN ('queued','preparing','running','waiting')`,
+  ).all(unitId) as Array<{ id: string; session_id: string | null }>;
+
+  for (const task of tasks) {
+    try { cancelTask(task.id); } catch { /* already terminal */ }
+  }
+
+  // Stop any live sessions for this unit
+  const sessions = db.prepare(
+    `SELECT id FROM session WHERE unit_id = ? AND state = 'live'`,
+  ).all(unitId) as Array<{ id: string }>;
+
+  for (const sess of sessions) {
+    await sessionManager.stop(sess.id);
+  }
+
+  // Reset unit status
+  db.prepare(`UPDATE unit SET status = 'idle' WHERE id = ?`).run(unitId);
 }
 
 export function scanUnits(projectId: string): UnitCandidate[] {

@@ -5,6 +5,7 @@ import {
   getProject,
   listProjects,
   deleteProject,
+  deleteUnit,
   scanUnits,
   confirmUnits,
   listUnits,
@@ -62,7 +63,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       if (!project) {
         return reply.code(404).send({ error: 'Project not found' });
       }
-      deleteProject(id);
+      await deleteProject(id);
       eventBus.emit('ws:broadcast', { type: 'project.deleted', id });
       return reply.code(204).send();
     } catch (err) {

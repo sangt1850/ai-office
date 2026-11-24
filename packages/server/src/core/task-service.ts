@@ -482,14 +482,25 @@ export function extractSummaryAndNotes(text: string): { summary: string | null; 
 
 export function collectChangedFile(taskId: string, filePath: string): void {
   const db = getDb();
-  const row = db.prepare(`SELECT changed_files FROM task WHERE id = ?`).get(taskId) as
-    | { changed_files: string | null }
+  const row = db.prepare(`SELECT changed_files, unit_id FROM task WHERE id = ?`).get(taskId) as
+    | { changed_files: string | null; unit_id: string }
     | undefined;
   if (!row) return;
 
+  // Normalize to relative path from unit root (git needs relative paths)
+  let relPath = filePath;
+  const unitRow = db.prepare(`SELECT path FROM unit WHERE id = ?`).get(row.unit_id) as { path: string } | undefined;
+  if (unitRow) {
+    const unitRoot = unitRow.path.replace(/\\/g, '/');
+    const normalized = filePath.replace(/\\/g, '/');
+    if (normalized.startsWith(unitRoot)) {
+      relPath = normalized.slice(unitRoot.length).replace(/^\//, '');
+    }
+  }
+
   const existing: string[] = row.changed_files ? (JSON.parse(row.changed_files) as string[]) : [];
-  if (!existing.includes(filePath)) {
-    existing.push(filePath);
+  if (!existing.includes(relPath)) {
+    existing.push(relPath);
     db.prepare(`UPDATE task SET changed_files = ? WHERE id = ?`).run(JSON.stringify(existing), taskId);
   }
 }
@@ -650,8 +661,9 @@ export async function getTaskDiff(taskId: string): Promise<
   const files: string[] = taskRow?.changed_files ? (JSON.parse(taskRow.changed_files) as string[]) : [];
   const baseHead = taskRow?.base_head ?? '';
 
-  if (!baseHead || files.length === 0) return [];
+  if (files.length === 0) return [];
 
+  // getDiff handles empty baseHead gracefully (treats all files as added)
   return getDiff(unitRow.path, baseHead, files);
 }
 

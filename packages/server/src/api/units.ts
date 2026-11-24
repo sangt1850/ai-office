@@ -3,6 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { eventBus } from '../event-bus.js';
 import { getUnit, updateUnit } from '../core/unitService.js';
+import { deleteUnit } from '../core/projectService.js';
 import { generateProfile } from '../core/profileGenerator.js';
 
 /** Allowed file names inside .aioffice/ to prevent path traversal */
@@ -25,6 +26,23 @@ export function registerUnitRoutes(app: FastifyInstance): void {
         return reply.code(404).send({ error: 'Unit not found' });
       }
       return reply.send(unit);
+    } catch (err) {
+      app.log.error(err);
+      return reply.code(500).send({ error: 'Internal server error' });
+    }
+  });
+
+  // DELETE /api/units/:id
+  app.delete('/api/units/:id', async (req, reply) => {
+    try {
+      const { id } = req.params as { id: string };
+      const unit = getUnit(id);
+      if (!unit) {
+        return reply.code(404).send({ error: 'Unit not found' });
+      }
+      await deleteUnit(id);
+      eventBus.emit('ws:broadcast', { type: 'unit.deleted', id, projectId: unit.projectId });
+      return reply.code(204).send();
     } catch (err) {
       app.log.error(err);
       return reply.code(500).send({ error: 'Internal server error' });

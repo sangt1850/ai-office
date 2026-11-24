@@ -51,18 +51,33 @@ export async function getDiff(
   const results: FileDiff[] = [];
 
   for (const file of changedFiles) {
+    const fullPath = path.join(unitPath, file);
+    const existsNow = fs.existsSync(fullPath);
+
+    // If no baseHead (no commits), all existing files are "added"
+    if (!baseHead) {
+      if (existsNow) {
+        try {
+          const content = fs.readFileSync(fullPath, 'utf-8');
+          const lines = content.split('\n').map(l => `+${l}`).join('\n');
+          results.push({ file, status: 'added', diff: `--- /dev/null\n+++ b/${file}\n${lines}` });
+        } catch {
+          results.push({ file, status: 'added', diff: '' });
+        }
+      }
+      continue;
+    }
+
     // Check whether file existed at baseHead
     const existedAtBase = await runGit(unitPath, ['ls-tree', '--name-only', baseHead, '--', file]);
-    const existsNow = fs.existsSync(path.join(unitPath, file));
 
     let status: FileDiff['status'];
     let diff: string;
 
     if (!existedAtBase && existsNow) {
       status = 'added';
-      // Show full content as diff
       try {
-        const content = fs.readFileSync(path.join(unitPath, file), 'utf-8');
+        const content = fs.readFileSync(fullPath, 'utf-8');
         const lines = content.split('\n').map(l => `+${l}`).join('\n');
         diff = `--- /dev/null\n+++ b/${file}\n${lines}`;
       } catch {
