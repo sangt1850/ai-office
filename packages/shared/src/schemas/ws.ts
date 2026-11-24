@@ -1,0 +1,14 @@
+import { z } from 'zod';
+
+export const WsClientMessageSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('subscribe'), projectId: z.string() }),
+  z.object({ type: z.literal('pty.input'), ptyId: z.string(), data: z.string() }),
+  z.object({ type: z.literal('pty.resize'), ptyId: z.string(), cols: z.number(), rows: z.number() }),
+]);
+export type WsClientMessage = z.infer<typeof WsClientMessageSchema>;
+
+export const WsServerMessageSchema = z.object({
+  type: z.string(),
+  at: z.string().optional(),
+}).passthrough();
+export type WsServerMessage = z.infer<typeof WsServerMessageSchema>;

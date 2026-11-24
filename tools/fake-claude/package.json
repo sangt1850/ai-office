@@ -1,0 +1,19 @@
+{
+  "name": "@ai-office/fake-claude",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "fake-claude": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "echo ok",
+    "test": "echo ok"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "tsx": "^4.19.4"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "ai-office",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter shared build && concurrently -n server,web -c blue,green \"pnpm --filter server dev\" \"pnpm --filter web dev\"",
+    "build": "pnpm --filter shared build && pnpm --filter server build && pnpm --filter web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:live": "pnpm --filter server test:live",
+    "eval:routing": "echo 'eval not yet wired to live claude'"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=22.5.0",
+    "pnpm": ">=12.0.0"
+  }
+}
