@@ -24,7 +24,9 @@
 
 **원인 추정**: `task-service.ts`의 `tool_use` 이벤트 리스너에서 `event.tool` 필드명이 실제 AgentEvent의 필드명과 다를 수 있음. 또는 파서가 tool_use 이벤트의 name을 `tool`이 아닌 `name`으로 파싱.
 
-**상태**: 미해결. 파서의 tool_use 이벤트 필드명 확인 필요.
+**원인 확정**: task-service의 리스너가 `event.tool`을 참조했지만 AgentEvent tool_use의 필드명은 `name`. `event.tool` → `event.name`으로 수정 완료.
+
+**상태**: 해결됨. T-12에서 diff 정상 반환 확인.
 
 ### [Low] effort: low는 코드 수정에 부적합
 
