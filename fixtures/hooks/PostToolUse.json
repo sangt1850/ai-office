@@ -1,0 +1,25 @@
+{
+  "session_id": "a7661472-0cf8-4767-a465-06020c310e03",
+  "transcript_path": "C:\\Users\\dev\\.claude\\projects\\C--Users-dev-AppData-Local-Temp-claude-x-y-scratchpad-hookprobe-proj---\\a7661472-0cf8-4767-a465-06020c310e03.jsonl",
+  "cwd": "C:\\Users\\dev\\AppData\\Local\\Temp\\claude\\x\\y\\scratchpad\\hookprobe\\proj 한글",
+  "prompt_id": "779e94f5-816a-4bd4-8b8c-008da5b544df",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "echo 안녕 hookprobe",
+    "description": "Print greeting with hookprobe"
+  },
+  "tool_response": {
+    "stdout": "안녕 hookprobe",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false
+  },
+  "tool_use_id": "toolu_01MdsyFPJCMiELBc1HJ9hMKq",
+  "duration_ms": 1100
+}

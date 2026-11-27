@@ -1,0 +1,237 @@
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnClaudePty, killProcessTree, type IPty } from '../platform/index.js';
+import { eventBus } from '../event-bus.js';
+import { loadConfig } from '../config.js';
+import { isSessionId } from '../claude/transcript.js';
+import { getProject } from './project-service.js';
+import { getProjectAccountEnv, getAccount, getAccountEnv } from './account-service.js';
+import { installStatusHook } from './hook-installer.js';
+import { statusService } from './status-service.js';
+
+/** Keep this much recent output per terminal so a re-attached view can be restored. */
+const MAX_BUFFER = 256 * 1024;
+const EXIT_GRACE_MS = 3000;
+
+interface PtyEntry {
+  pty: IPty;
+  ptyId: string;
+  projectId: string;
+  label: string;
+  index: number;
+  dead: boolean;
+  buffer: string;
+  accountId: string | null;
+}
+
+export interface CreateTerminalOptions {
+  cols: number;
+  rows: number;
+  accountId?: string;
+  resumeSessionId?: string;
+}
+
+export interface TerminalSummary {
+  ptyId: string;
+  index: number;
+  label: string;
+}
+
+export function terminalArgs(opts: { model: string; extraArgs: string[]; resumeSessionId?: string }): string[] {
+  const args: string[] = [];
+  if (opts.model) args.push('--model', opts.model);
+  if (opts.resumeSessionId) {
+    if (!isSessionId(opts.resumeSessionId)) throw new Error('Invalid session id');
+    args.push('--resume', opts.resumeSessionId);
+  }
+  args.push(...opts.extraArgs);
+  return args;
+}
+
+class TerminalService {
+  private entries = new Map<string, PtyEntry>();
+  private projectCounters = new Map<string, number>();
+
+  create(projectId: string, opts: CreateTerminalOptions): TerminalSummary {
+    const project = getProject(projectId);
+    if (!project) throw new Error(`Project not found: ${projectId}`);
+    if (!fs.existsSync(project.rootPath)) throw new Error(`Project folder does not exist: ${project.rootPath}`);
+
+    const config = loadConfig();
+    const ptyId = randomUUID();
+    const counter = (this.projectCounters.get(projectId) ?? 0) + 1;
+    this.projectCounters.set(projectId, counter);
+    const label = opts.resumeSessionId ? `재개 ${counter}` : `Terminal ${counter}`;
+
+    if (project.statusHook) {
+      try {
+        installStatusHook(project.rootPath);
+      } catch (err) {
+        console.error('[terminal] status hook install failed:', err);
+      }
+    }
+
+    let accountEnv: Record<string, string>;
+    let accountId: string | null = null;
+    const account = opts.accountId ? getAccount(opts.accountId) : undefined;
+    if (account) {
+      accountEnv = getAccountEnv(account);
+      accountId = account.id;
+    } else {
+      accountEnv = getProjectAccountEnv(projectId);
+      accountId = project.accountId;
+    }
+
+    const env: Record<string, string> = {
+      ...accountEnv,
+      AIOFFICE_URL: `http://127.0.0.1:${config.server.port}`,
+      AIOFFICE_PROJECT_ID: projectId,
+      AIOFFICE_TERMINAL_ID: ptyId,
+    };
+
+    const args = terminalArgs({
+      model: config.claude.terminalModel,
+      extraArgs: config.claude.extraArgs,
+      resumeSessionId: opts.resumeSessionId,
+    });
+
+    const ptyProcess = spawnClaudePty(args, {
+      cwd: project.rootPath,
+      cols: opts.cols,
+      rows: opts.rows,
+      env,
+      configBin: config.claude.bin,
+    });
+
+    const entry: PtyEntry = {
+      pty: ptyProcess,
+      ptyId,
+      projectId,
+      label,
+      index: counter,
+      dead: false,
+      buffer: '',
+      accountId,
+    };
+    this.entries.set(ptyId, entry);
+    statusService.register({ ptyId, projectId, label, index: counter });
+    // node-pty 1.2 spawns asynchronously on Windows: pty.pid is 0 until the process starts, so read it when needed
+    console.log(`[terminal] created ptyId=${ptyId.slice(0, 8)} project=${project.name}`);
+
+    ptyProcess.onData((data: string) => {
+      entry.buffer += data;
+      if (entry.buffer.length > MAX_BUFFER) entry.buffer = entry.buffer.slice(-MAX_BUFFER);
+      eventBus.emit('ws:pty:output', { ptyId, data });
+    });
+
+    ptyProcess.onExit(({ exitCode }) => {
+      console.log(`[terminal] exit ptyId=${ptyId.slice(0, 8)} code=${exitCode}`);
+      entry.dead = true;
+      this.cleanup(ptyId);
+      eventBus.emit('ws:broadcast', { type: 'pty.exited', ptyId, projectId });
+    });
+
+    return { ptyId, index: counter, label };
+  }
+
+  list(projectId: string): TerminalSummary[] {
+    const result: TerminalSummary[] = [];
+    for (const entry of this.entries.values()) {
+      if (entry.projectId === projectId && !entry.dead) {
+        result.push({ ptyId: entry.ptyId, index: entry.index, label: entry.label });
+      }
+    }
+    return result.sort((a, b) => a.index - b.index);
+  }
+
+  has(ptyId: string): boolean {
+    const e = this.entries.get(ptyId);
+    return !!e && !e.dead;
+  }
+
+  /** Recent output for re-attaching a view. */
+  snapshot(ptyId: string): string | null {
+    const e = this.entries.get(ptyId);
+    return e && !e.dead ? e.buffer : null;
+  }
+
+  rename(ptyId: string, label: string): boolean {
+    const entry = this.entries.get(ptyId);
+    if (!entry || entry.dead) return false;
+    entry.label = label;
+    statusService.rename(ptyId, label);
+    return true;
+  }
+
+  write(ptyId: string, data: string): void {
+    const entry = this.entries.get(ptyId);
+    if (!entry || entry.dead) return;
+    entry.pty.write(data);
+  }
+
+  resize(ptyId: string, cols: number, rows: number): void {
+    const entry = this.entries.get(ptyId);
+    if (!entry || entry.dead) return;
+    if (!Number.isFinite(cols) || !Number.isFinite(rows) || cols < 2 || rows < 2) return;
+    try { entry.pty.resize(Math.floor(cols), Math.floor(rows)); } catch { /* pty may be closing */ }
+  }
+
+  /** Ask claude to exit (Ctrl-C twice), then kill the process tree if it is still alive. */
+  destroy(ptyId: string): boolean {
+    const entry = this.entries.get(ptyId);
+    if (!entry) return false;
+    if (entry.dead) { this.cleanup(ptyId); return true; }
+    try {
+      entry.pty.write('\x03');
+      setTimeout(() => { if (!entry.dead) { try { entry.pty.write('\x03'); } catch { /* closing */ } } }, 150);
+    } catch { /* ignore */ }
+    setTimeout(() => {
+      if (!entry.dead) {
+        // pty.kill() first: after taskkill the console is gone and node-pty's helper logs "AttachConsole failed"
+        const pid = entry.pty.pid;
+        try { entry.pty.kill(); } catch { /* already gone */ }
+        void killProcessTree(pid);
+      }
+    }, EXIT_GRACE_MS);
+    return true;
+  }
+
+  destroyProject(projectId: string): void {
+    for (const e of [...this.entries.values()]) {
+      if (e.projectId === projectId) this.destroy(e.ptyId);
+    }
+  }
+
+  destroyAll(): void {
+    for (const e of [...this.entries.values()]) {
+      if (!e.dead) {
+        const pid = e.pty.pid;
+        try { e.pty.kill(); } catch { /* ignore */ }
+        void killProcessTree(pid);
+      }
+    }
+  }
+
+  private cleanup(ptyId: string): void {
+    const entry = this.entries.get(ptyId);
+    if (!entry) return;
+    this.entries.delete(ptyId);
+    statusService.remove(ptyId);
+
+    // Remove pasted screenshots once the project has no open terminals
+    if (this.list(entry.projectId).length === 0) {
+      const project = getProject(entry.projectId);
+      if (project) {
+        const uploadDir = path.join(project.rootPath, '.aioffice', 'uploads');
+        try {
+          for (const f of fs.readdirSync(uploadDir)) {
+            try { fs.unlinkSync(path.join(uploadDir, f)); } catch { /* ignore */ }
+          }
+        } catch { /* no uploads */ }
+      }
+    }
+  }
+}
+
+export const terminalService = new TerminalService();

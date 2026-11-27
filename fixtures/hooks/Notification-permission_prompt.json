@@ -1,0 +1,10 @@
+{
+  "session_id": "a7661472-0cf8-4767-a465-06020c310e03",
+  "transcript_path": "C:\\Users\\dev\\.claude\\projects\\C--Users-dev-AppData-Local-Temp-claude-x-y-scratchpad-hookprobe-proj---\\a7661472-0cf8-4767-a465-06020c310e03.jsonl",
+  "cwd": "C:\\Users\\dev\\AppData\\Local\\Temp\\claude\\x\\y\\scratchpad\\hookprobe\\proj 한글",
+  "scratchpad_dir": "C:\\Users\\DEV~1\\AppData\\Local\\Temp\\claude\\e499967db79db22d\\a7661472-0cf8-4767-a465-06020c310e03\\scratchpad",
+  "prompt_id": "bdfaea14-540f-4417-b050-043a5784932d",
+  "hook_event_name": "Notification",
+  "message": "Claude needs your permission",
+  "notification_type": "permission_prompt"
+}

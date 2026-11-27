@@ -1,0 +1,10 @@
+{
+  "session_id": "a7661472-0cf8-4767-a465-06020c310e03",
+  "transcript_path": "C:\\Users\\dev\\.claude\\projects\\C--Users-dev-AppData-Local-Temp-claude-x-y-scratchpad-hookprobe-proj---\\a7661472-0cf8-4767-a465-06020c310e03.jsonl",
+  "cwd": "C:\\Users\\dev\\AppData\\Local\\Temp\\claude\\x\\y\\scratchpad\\hookprobe\\proj 한글",
+  "scratchpad_dir": "C:\\Users\\DEV~1\\AppData\\Local\\Temp\\claude\\x\\y\\scratchpad",
+  "prompt_id": "9b1dadac-fe4e-45c6-aa58-a47d7823d7f3",
+  "hook_event_name": "Notification",
+  "message": "Claude is waiting for your input",
+  "notification_type": "idle_prompt"
+}

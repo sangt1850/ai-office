@@ -28,11 +28,14 @@ describe('database', () => {
 
     expect(names).toContain('project');
     expect(names).toContain('unit');
-    expect(names).toContain('thread');
-    expect(names).toContain('task');
-    expect(names).toContain('message');
-    expect(names).toContain('session');
-    expect(names).toContain('usage');
+    expect(names).toContain('account');
+    expect(names).toContain('hook_event');
+    for (const dropped of ['thread', 'task', 'message', 'session', 'usage', 'rate_limit', 'shared_history']) {
+      expect(names).not.toContain(dropped);
+    }
+    const cols = db.prepare("PRAGMA table_info(project)").all().map(c => c['name'] as string);
+    expect(cols).toContain('harness_mode');
+    expect(cols).toContain('status_hook');
   });
 
   it('should track migrations', async () => {

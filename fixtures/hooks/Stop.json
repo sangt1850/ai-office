@@ -1,0 +1,16 @@
+{
+  "session_id": "a7661472-0cf8-4767-a465-06020c310e03",
+  "transcript_path": "C:\\Users\\dev\\.claude\\projects\\C--Users-dev-AppData-Local-Temp-claude-x-y-scratchpad-hookprobe-proj---\\a7661472-0cf8-4767-a465-06020c310e03.jsonl",
+  "cwd": "C:\\Users\\dev\\AppData\\Local\\Temp\\claude\\x\\y\\scratchpad\\hookprobe\\proj 한글",
+  "scratchpad_dir": "C:\\Users\\DEV~1\\AppData\\Local\\Temp\\claude\\e499967db79db22d\\a7661472-0cf8-4767-a465-06020c310e03\\scratchpad",
+  "prompt_id": "bdfaea14-540f-4417-b050-043a5784932d",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "이번 요청은 완료하지 못했습니다. 이 세션에는 WebFetch 도구가 직접 노출되어 있지 않아서 웹 페이지를 읽는 `web-fetch` 에이전트를 호출했는데, 도구 사용이 중단되어 example.com의 제목을 가져오지 못했습니다.\n\n제목을 확인하려면 같은 요청을 다시 실행하면 됩니다. 중단이 의도한 것이 아니었다면 바로 재시도하겠습니다.",
+  "background_tasks": [],
+  "session_crons": []
+}

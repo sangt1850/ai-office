@@ -1,6 +1,8 @@
 import { spawn as cpSpawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
+import pty from 'node-pty';
+import type { IPty } from 'node-pty';
 
 export function normalizePath(p: string): string {
   return path.resolve(p).replace(/\\/g, '/');
@@ -20,6 +22,25 @@ function resolveClaudeCliJs(cmdPath: string): string | null {
   return null;
 }
 
+/** Split a command line on whitespace, honoring double quotes: `"C:/Program Files/node.exe" a "b c"`. */
+export function splitCommandLine(s: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  let has = false;
+  for (const ch of s) {
+    if (ch === '"') { quoted = !quoted; has = true; continue; }
+    if (!quoted && /\s/.test(ch)) {
+      if (has) { out.push(cur); cur = ''; has = false; }
+      continue;
+    }
+    cur += ch;
+    has = true;
+  }
+  if (has) out.push(cur);
+  return out;
+}
+
 interface ResolvedBin {
   bin: string;
   args: string[];  // prepended args (e.g. [cli.js] when using node directly)
@@ -28,15 +49,26 @@ interface ResolvedBin {
 
 function findClaudeBin(configBin: string): ResolvedBin {
   if (process.env['CLAUDE_BIN']) {
-    // CLAUDE_BIN may be "node --import tsx/esm /path/to/script" — split into bin + args
-    const parts = process.env['CLAUDE_BIN'].split(/\s+/);
-    return { bin: parts[0]!, args: parts.slice(1), needsShell: false };
+    // CLAUDE_BIN may be "node --import tsx/esm /path/to/script"; quote parts that contain spaces.
+    const parts = splitCommandLine(process.env['CLAUDE_BIN']);
+    if (parts.length > 0) return { bin: parts[0]!, args: parts.slice(1), needsShell: false };
   }
 
   if (process.platform === 'win32') {
-    const cmdBin = configBin.endsWith('.cmd') ? configBin : `${configBin}.cmd`;
+    // 1. Native installer: ~/.local/bin/claude (PE binary, no shell needed)
+    const home = process.env['USERPROFILE'] ?? process.env['HOME'] ?? '';
+    const nativeBin = path.join(home, '.local', 'bin', 'claude.exe');
+    if (fs.existsSync(nativeBin)) {
+      return { bin: nativeBin, args: [], needsShell: false };
+    }
+    // Also check without .exe (Git Bash resolves it)
+    const nativeBinNoExt = path.join(home, '.local', 'bin', 'claude');
+    if (fs.existsSync(nativeBinNoExt)) {
+      return { bin: nativeBinNoExt, args: [], needsShell: false };
+    }
 
-    // Check common locations
+    // 2. npm global: %APPDATA%/npm/claude.cmd
+    const cmdBin = configBin.endsWith('.cmd') ? configBin : `${configBin}.cmd`;
     const npmGlobal = process.env['APPDATA']
       ? path.join(process.env['APPDATA'], 'npm', cmdBin)
       : null;
@@ -44,7 +76,6 @@ function findClaudeBin(configBin: string): ResolvedBin {
     const cmdPath = npmGlobal && fs.existsSync(npmGlobal) ? npmGlobal : null;
 
     if (cmdPath) {
-      // Try to resolve underlying cli.js to avoid shell:true entirely
       const cliJs = resolveClaudeCliJs(cmdPath);
       if (cliJs) {
         return { bin: process.execPath, args: [cliJs], needsShell: false };
@@ -56,6 +87,31 @@ function findClaudeBin(configBin: string): ResolvedBin {
   }
 
   return { bin: configBin, args: [], needsShell: false };
+}
+
+/**
+ * Environment variables that mark "running inside another Claude Code session".
+ * If the AI Office server itself was started from a Claude Code terminal, these
+ * leak into child terminals and make Claude Code treat them as child sessions
+ * (e.g. "Transcript saving is off"). User configuration such as
+ * CLAUDE_CODE_GIT_BASH_PATH or CLAUDE_CONFIG_DIR is kept.
+ */
+const SESSION_MARKER_VARS = new Set([
+  'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_ID',
+  'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN',
+  'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_PID', 'CLAUDE_EFFORT',
+  'CLAUDE_PLUGIN_DATA', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PROJECT_DIR', 'CLAUDE_ENV_FILE',
+]);
+
+/** Build a clean child environment: parent env minus session markers and stale AIOFFICE_* vars, plus extra. */
+export function childEnv(extra: Record<string, string> = {}): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (v === undefined) continue;
+    if (SESSION_MARKER_VARS.has(k) || k.startsWith('AIOFFICE_')) continue;
+    out[k] = v;
+  }
+  return { ...out, LANG: 'en_US.UTF-8', PYTHONIOENCODING: 'utf-8', ...extra };
 }
 
 export interface SpawnResult {
@@ -72,12 +128,7 @@ export function spawnClaude(
   const spawnOpts: SpawnOptions = {
     cwd: opts.cwd,
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      ...opts.env,
-      LANG: 'en_US.UTF-8',
-      PYTHONIOENCODING: 'utf-8',
-    },
+    env: childEnv(opts.env),
     windowsHide: true,
   };
 
@@ -97,12 +148,16 @@ export function spawnClaude(
 }
 
 export async function killProcessTree(pid: number): Promise<void> {
+  // pid 0 = not started yet (or unknown): never pass it to taskkill / kill(-0)
+  if (!Number.isInteger(pid) || pid <= 0) return;
   if (process.platform === 'win32') {
     try {
-      cpSpawn('taskkill', ['/F', '/T', '/PID', String(pid)], {
+      // taskkill.exe needs no shell; shell:true only adds a cmd.exe hop and a DEP0190 warning
+      const p = cpSpawn('taskkill', ['/F', '/T', '/PID', String(pid)], {
         stdio: 'ignore',
-        shell: true,
+        windowsHide: true,
       });
+      p.on('error', () => { /* best effort */ });
     } catch { /* best effort */ }
   } else {
     try {
@@ -113,12 +168,20 @@ export async function killProcessTree(pid: number): Promise<void> {
   }
 }
 
-export function getShellForPty(): string {
-  if (process.platform === 'win32') {
-    // Find Git Bash
-    const gitBash = 'C:\\Program Files\\Git\\bin\\bash.exe';
-    if (fs.existsSync(gitBash)) return gitBash;
-    return process.env['COMSPEC'] ?? 'cmd.exe';
-  }
-  return process.env['SHELL'] ?? '/bin/bash';
+export function spawnClaudePty(
+  args: string[],
+  opts: { cwd: string; cols: number; rows: number; configBin?: string; env?: Record<string, string> },
+): IPty {
+  const resolved = findClaudeBin(opts.configBin ?? 'claude');
+  const finalArgs = [...resolved.args, ...args];
+
+  return pty.spawn(resolved.bin, finalArgs, {
+    name: 'xterm-256color',
+    cols: opts.cols,
+    rows: opts.rows,
+    cwd: opts.cwd,
+    env: childEnv(opts.env),
+  });
 }
+
+export type { IPty } from 'node-pty';

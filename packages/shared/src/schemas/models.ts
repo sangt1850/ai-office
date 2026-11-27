@@ -9,25 +9,13 @@ export type AgentRole = z.infer<typeof AgentRole>;
 export const UnitStatus = z.enum(['idle', 'running', 'takeover', 'paused', 'error']);
 export type UnitStatus = z.infer<typeof UnitStatus>;
 
-export const TaskStatus = z.enum([
-  'queued', 'preparing', 'running', 'waiting',
-  'checking', 'review', 'done', 'reverted', 'failed', 'cancelled',
-]);
-export type TaskStatus = z.infer<typeof TaskStatus>;
-
-export const TaskSource = z.enum(['orch', 'direct']);
-export type TaskSource = z.infer<typeof TaskSource>;
-
-export const SessionKind = z.enum(['orch', 'unit', 'oneshot', 'interactive']);
-export type SessionKind = z.infer<typeof SessionKind>;
-
-export const SessionState = z.enum(['live', 'idle', 'ended']);
-export type SessionState = z.infer<typeof SessionState>;
-
 export const ProjectSchema = z.object({
   id: z.string(),
   name: z.string(),
   rootPath: z.string(),
+  accountId: z.string().nullable(),
+  harnessMode: z.enum(['personal', 'team']),
+  statusHook: z.boolean(),
   createdAt: z.string(),
   archivedAt: z.string().nullable(),
 });
@@ -57,34 +45,33 @@ export const ThreadSchema = z.object({
 });
 export type Thread = z.infer<typeof ThreadSchema>;
 
-export const TaskSchema = z.object({
-  id: z.string(),
-  threadId: z.string(),
-  unitId: z.string(),
-  sessionId: z.string().nullable(),
-  title: z.string(),
-  prompt: z.string(),
-  source: TaskSource,
-  status: TaskStatus,
-  waitReason: z.string().nullable(),
-  summary: z.string().nullable(),
-  tokensIn: z.number(),
-  tokensOut: z.number(),
-  createdAt: z.string(),
-  startedAt: z.string().nullable(),
-  finishedAt: z.string().nullable(),
-});
-export type Task = z.infer<typeof TaskSchema>;
-
 export const MessageSchema = z.object({
   id: z.string(),
   threadId: z.string(),
-  role: z.enum(['user', 'orch', 'system']),
+  role: z.enum(['user', 'system']),
   content: z.string(),
   refs: z.unknown().nullable(),
   at: z.string(),
 });
 export type Message = z.infer<typeof MessageSchema>;
+
+export const AccountProvider = z.enum(['claude']);
+export type AccountProvider = z.infer<typeof AccountProvider>;
+
+export const AccountAuthType = z.enum(['api_key', 'login']);
+export type AccountAuthType = z.infer<typeof AccountAuthType>;
+
+export const AccountSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  provider: AccountProvider,
+  authType: AccountAuthType,
+  apiKey: z.string(),
+  configDir: z.string().nullable(),
+  isDefault: z.boolean(),
+  createdAt: z.string(),
+});
+export type Account = z.infer<typeof AccountSchema>;
 
 export const DoctorCheckSchema = z.object({
   name: z.string(),
