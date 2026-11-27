@@ -4,6 +4,7 @@ import { useAppStore, type AppView } from '../stores/app';
 import { onWsMessage } from '../lib/ws';
 import { useStatuses, projectState, stateLabel, dotClass, textClass } from '../lib/status-store';
 import type { Project, DoctorCheck } from '@ai-office/shared';
+import { useLiveSample, levelClass } from '../lib/ops';
 
 interface Props {
   doctor: { ok: boolean; checks: DoctorCheck[] } | null;
@@ -24,6 +25,7 @@ export function Sidebar({ doctor, onAddProject }: Props) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const statuses = useStatuses();
+  const sample = useLiveSample();
   const [proposals, setProposals] = useState<Record<string, number>>({});
   useEffect(() => {
     const loadCounts = () => api<Record<string, number>>('/api/ratchet/summary').then(setProposals).catch(() => {});
@@ -31,6 +33,13 @@ export function Sidebar({ doctor, onAddProject }: Props) {
     return onWsMessage((m) => { if (m.type === 'ratchet.changed') loadCounts(); });
   }, []);
   const proposalTotal = Object.values(proposals).reduce((a, b) => a + b, 0);
+  const [issueCounts, setIssueCounts] = useState<Record<string, { open: number; new24h: number; regressed: number }>>({});
+  useEffect(() => {
+    const loadIssues = () => api<{ byProject: Record<string, { open: number; new24h: number; regressed: number }> }>('/api/ops/issues/summary').then((r) => setIssueCounts(r.byProject)).catch(() => {});
+    loadIssues();
+    return onWsMessage((m) => { if (m.type === 'ops.issues' || m.type.startsWith('project.')) loadIssues(); });
+  }, []);
+  const openIssueTotal = Object.values(issueCounts).reduce((a, b) => a + b.open, 0);
 
   const load = useCallback(() => {
     api<Project[]>('/api/projects').then(setProjects).catch(() => {});
@@ -135,6 +144,7 @@ export function Sidebar({ doctor, onAddProject }: Props) {
                     <span className="truncate text-[14px] leading-tight">{p.name}</span>
                     {label && <span className={`text-[11px] leading-tight ${textClass(st)}`}>{label}</span>}
                   </span>
+                  {(issueCounts[p.id]?.open ?? 0) > 0 && <span className="text-[11px] bg-red-950 text-red-200 rounded-full px-1.5 shrink-0" data-testid={`project-issues-${p.name}`}>오류 {issueCounts[p.id]!.open}</span>}
                   {(proposals[p.id] ?? 0) > 0 && <span className="text-[11px] bg-blue-950 text-blue-200 rounded-full px-1.5 shrink-0" data-testid={`project-proposals-${p.name}`}>제안 {proposals[p.id]}</span>}
                 </button>
                 <button
@@ -179,23 +189,41 @@ export function Sidebar({ doctor, onAddProject }: Props) {
         {collapsed && (
           <button onClick={onAddProject} title="프로젝트 추가" aria-label="프로젝트 추가" className="w-full flex items-center justify-center h-9 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 text-[16px]">+</button>
         )}
+        {!collapsed && <div className="px-3 pt-2 pb-0.5 text-[11px] font-semibold text-zinc-600 tracking-wider">운영</div>}
+        {navButton('dashboard', '대시보드', '▦')}
+        {navButton('system', '시스템', '◔')}
+        {navButton('issues', '오류 이슈', '⚠', openIssueTotal)}
+        {navButton('devservers', '개발 서버·포트', '▶')}
+        {navButton('probes', '헬스체크', '♥')}
+        {navButton('git', 'Git 현황', '⎇')}
+        {!collapsed && <div className="px-3 pt-2 pb-0.5 text-[11px] font-semibold text-zinc-600 tracking-wider">하네스</div>}
+        {collapsed && <div className="mx-2 my-1 border-t border-zinc-800" />}
         {navButton('global', '내 하네스', '◎')}
         {navButton('proposals', '제안함', '✦', proposalTotal)}
         {navButton('health', '하네스 점검', '✓')}
+        {collapsed && <div className="mx-2 my-1 border-t border-zinc-800" />}
         {navButton('settings', '설정', '⚙')}
       </div>
 
       <div className="mx-3 border-t border-zinc-800" />
       <div className={`${collapsed ? 'px-1 py-2' : 'px-3 py-3'}`}>
         {collapsed ? (
-          <div className="flex items-center justify-center h-7" title={doctor ? (doctor.ok ? '시스템 정상' : '점검 필요') : '연결 중'}>
+          <div className="flex items-center justify-center h-7" title={doctor ? (doctor.ok ? '환경 정상' : '환경 점검 필요') : '연결 중'}>
             <span className={`inline-block w-2 h-2 rounded-full ${doctor ? (doctor.ok ? 'bg-green-500' : 'bg-red-400') : 'bg-zinc-600'}`} />
           </div>
         ) : doctor ? (
+          <>
+          {sample && (
+            <button onClick={() => setCurrentView('dashboard')} className="w-full flex gap-3 text-[12px] mb-1.5 text-left" title="대시보드 보기" data-testid="sidebar-metrics">
+              <span className="text-zinc-500">CPU <span className={`tabular-nums ${levelClass(sample.cpu)}`}>{Math.round(sample.cpu)}%</span></span>
+              <span className="text-zinc-500">RAM <span className={`tabular-nums ${levelClass(sample.mem, 75, 90)}`}>{Math.round(sample.mem)}%</span></span>
+              {sample.temp !== null && <span className="text-zinc-500">{Math.round(sample.temp)}℃</span>}
+            </button>
+          )}
           <button onClick={() => setCurrentView('settings')} className="w-full text-left" title="환경 점검 보기">
             <div className={`flex items-center gap-1.5 text-[13px] ${doctor.ok ? 'text-green-500' : 'text-red-400'}`}>
               <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${doctor.ok ? 'bg-green-500' : 'bg-red-400'}`} />
-              <span>{doctor.ok ? '시스템 정상' : '점검 필요'}</span>
+              <span>{doctor.ok ? '환경 정상' : '환경 점검 필요'}</span>
             </div>
             {!doctor.ok && (
               <div className="mt-1.5 space-y-1">
@@ -205,6 +233,7 @@ export function Sidebar({ doctor, onAddProject }: Props) {
               </div>
             )}
           </button>
+          </>
         ) : (
           <div className="text-[13px] text-zinc-600">연결 중...</div>
         )}

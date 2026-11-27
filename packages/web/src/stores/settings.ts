@@ -28,9 +28,11 @@ export interface NotifySettings {
   done: boolean;
   /** Also notify for the terminal you are looking at */
   whenVisible: boolean;
+  /** PC overload, server down, new errors (ops screens) */
+  ops: boolean;
 }
 
-const NOTIFY_DEFAULTS: NotifySettings = { waiting: true, done: true, whenVisible: false };
+const NOTIFY_DEFAULTS: NotifySettings = { waiting: true, done: true, whenVisible: false, ops: true };
 
 function loadNotify(): NotifySettings {
   try {

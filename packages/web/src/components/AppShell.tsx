@@ -8,7 +8,16 @@ import { SettingsView } from './SettingsView';
 import { GlobalView } from './GlobalView';
 import { ProposalsView } from './ProposalsView';
 import { HealthView } from './HealthView';
+import { DashboardView } from './ops/DashboardView';
+import { SystemView } from './ops/SystemView';
+import { DevServersView } from './ops/DevServersView';
+import { ProbesView } from './ops/ProbesView';
+import { GitView } from './ops/GitView';
+import { IssuesView } from './ops/IssuesView';
 import type { DoctorCheck } from '@ai-office/shared';
+import { Banner } from './Banner';
+import { useAuthStore } from '../lib/auth';
+import { api } from '../api/client';
 
 interface Props {
   doctor: { ok: boolean; checks: DoctorCheck[] } | null;
@@ -41,6 +50,7 @@ export function AppShell({ doctor }: Props) {
       <Sidebar doctor={doctor} onAddProject={handleAddProject} />
 
       <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        <RemoteBanner />
         {currentView === 'settings' ? (
           <SettingsView />
         ) : currentView === 'global' ? (
@@ -49,6 +59,18 @@ export function AppShell({ doctor }: Props) {
           <ProposalsView />
         ) : currentView === 'health' ? (
           <HealthView />
+        ) : currentView === 'dashboard' ? (
+          <DashboardView />
+        ) : currentView === 'system' ? (
+          <SystemView />
+        ) : currentView === 'devservers' ? (
+          <DevServersView />
+        ) : currentView === 'probes' ? (
+          <ProbesView />
+        ) : currentView === 'git' ? (
+          <GitView />
+        ) : currentView === 'issues' ? (
+          <IssuesView />
         ) : currentProjectId ? (
           <ProjectView projectId={currentProjectId} />
         ) : (
@@ -57,6 +79,24 @@ export function AppShell({ doctor }: Props) {
       </main>
       <Notifier />
     </div>
+  );
+}
+
+/** Shown when this browser is not on the server PC: who is logged in, and an http warning. */
+function RemoteBanner() {
+  const status = useAuthStore((s) => s.status);
+  const load = useAuthStore((s) => s.load);
+  if (!status || status.local) return null;
+  const insecure = !status.https && window.location.protocol === 'http:';
+  async function logout() {
+    try { await api('/api/auth/logout', { method: 'POST' }); } finally { await load(); }
+  }
+  return (
+    <Banner tone={insecure ? 'warn' : 'info'} testId="remote-banner"
+      action={status.username ? <button onClick={() => void logout()} className="text-[12px] underline shrink-0">로그아웃</button> : undefined}>
+      원격 접속 중 ({status.ip}{status.username ? ` · ${status.username}` : ''}).
+      {insecure && ' 암호화되지 않은 http 연결입니다. 집 밖에서는 Tailscale이나 HTTPS 리버스 프록시로 접속하세요.'}
+    </Banner>
   );
 }
 

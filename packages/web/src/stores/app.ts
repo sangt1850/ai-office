@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
 export type ProjectTab = 'terminal' | 'harness' | 'runs';
-export type AppView = 'project' | 'settings' | 'global' | 'proposals' | 'health';
+export type AppView = 'project' | 'settings' | 'global' | 'proposals' | 'health'
+  | 'dashboard' | 'system' | 'devservers' | 'probes' | 'git' | 'issues';
 export type HarnessSection = 'overview' | 'memory' | 'skills' | 'settings' | 'hooks' | 'history' | 'bootstrap';
 
 interface AppState {
@@ -25,6 +26,9 @@ interface AppState {
   setActiveTerminal(projectId: string, ptyId: string | null): void;
   /** Jump to a project terminal (used by notifications). */
   openTerminal(projectId: string, ptyId: string): void;
+  /** Issue to select / project to filter when opening the error issues screen */
+  issuesFocus: { issueId?: number; projectId?: string } | null;
+  openIssues(focus?: { issueId?: number; projectId?: string } | null): void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -49,6 +53,8 @@ export const useAppStore = create<AppState>((set) => ({
       else delete next[projectId];
       return { activeTerminal: next };
     }),
+  issuesFocus: null,
+  openIssues: (focus = null) => set({ currentView: 'issues', issuesFocus: focus }),
   openTerminal: (projectId, ptyId) =>
     set((s) => ({
       currentProjectId: projectId,

@@ -6,8 +6,9 @@ import { useSettingsStore } from '../stores/settings';
 import { api } from '../api/client';
 import type { Account, AccountAuthType, DoctorCheck } from '@ai-office/shared';
 import { requestNotificationPermission } from './Notifier';
+import { SecuritySettings } from './SecuritySettings';
 
-type SettingsTab = 'run' | 'terminal' | 'account' | 'doctor';
+type SettingsTab = 'run' | 'terminal' | 'account' | 'security' | 'doctor';
 
 export function SettingsView() {
   const [tab, setTab] = useState<SettingsTab>('run');
@@ -27,6 +28,9 @@ export function SettingsView() {
           <TabButton active={tab === 'account'} onClick={() => setTab('account')}>
             계정
           </TabButton>
+          <TabButton active={tab === 'security'} onClick={() => setTab('security')}>
+            보안 · 원격 접속
+          </TabButton>
           <TabButton active={tab === 'doctor'} onClick={() => setTab('doctor')}>
             환경 점검
           </TabButton>
@@ -39,6 +43,7 @@ export function SettingsView() {
         {tab === 'doctor' && <DoctorSettings />}
         {tab === 'terminal' && <TerminalSettings />}
         {tab === 'account' && <AccountSettings />}
+        {tab === 'security' && <SecuritySettings />}
       </div>
     </div>
   );
@@ -148,6 +153,10 @@ function RunSettings() {
         <label className="flex items-center gap-2.5 text-[14px] text-zinc-300">
           <input type="checkbox" checked={notify.whenVisible} onChange={(e) => updateNotify({ whenVisible: e.target.checked })} />
           보고 있는 터미널도 알림
+        </label>
+        <label className="flex items-center gap-2.5 text-[14px] text-zinc-300">
+          <input type="checkbox" checked={notify.ops} onChange={(e) => updateNotify({ ops: e.target.checked })} />
+          운영 경고 (PC 과부하 · 디스크 부족 · 서버 다운 · 새 오류)
         </label>
         <div className="flex items-center gap-3 text-[13px] text-zinc-400">
           <span data-testid="notify-permission">브라우저 알림 권한: {permText(perm)}</span>
