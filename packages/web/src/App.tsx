@@ -7,6 +7,7 @@ import type { DoctorCheck, Project } from '@ai-office/shared';
 
 export function App() {
   const { currentProjectId, setProject } = useAppStore();
+  void currentProjectId;
   const [doctor, setDoctor] = useState<{ ok: boolean; checks: DoctorCheck[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hasProjects, setHasProjects] = useState<boolean | null>(null);
@@ -21,9 +22,11 @@ export function App() {
     api<Project[]>('/api/projects')
       .then((projects) => {
         setHasProjects(projects.length > 0);
-        if (projects.length > 0 && !currentProjectId) {
+        // Read the live store: StrictMode runs this effect twice and the user may already have navigated.
+        const st = useAppStore.getState();
+        if (projects.length > 0 && !st.currentProjectId) {
           const first = projects[0];
-          if (first) setProject(first.id);
+          if (first) useAppStore.setState({ currentProjectId: first.id });
         }
       })
       .catch(() => setHasProjects(false));
@@ -61,9 +64,10 @@ export function App() {
   if (!hasProjects && !currentProjectId) {
     return (
       <ProjectSetup
-        onCreated={(project: Project) => {
+        onCreated={(project: Project, opts) => {
           setProject(project.id);
           setHasProjects(true);
+          if (opts?.bootstrap) useAppStore.getState().openHarness('bootstrap');
         }}
       />
     );

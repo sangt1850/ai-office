@@ -1,55 +1,59 @@
 import { create } from 'zustand';
 
-export type ProjectTab = 'chat' | 'todo' | 'runs';
-
-export interface OrchStep {
-  tool: string;
-  input: string;
-  at: string;
-}
+export type ProjectTab = 'terminal' | 'harness' | 'runs';
+export type AppView = 'project' | 'settings' | 'global' | 'proposals' | 'health';
+export type HarnessSection = 'overview' | 'memory' | 'skills' | 'settings' | 'hooks' | 'history' | 'bootstrap';
 
 interface AppState {
   currentProjectId: string | null;
-  currentThreadId: string | null;
+  currentView: AppView;
   activeTab: ProjectTab;
   sidebarCollapsed: boolean;
-  focus: string; // 'all' or unit name
-  selectedTaskId: string | null;
-  // Orchestrator streaming state
-  orchStreaming: boolean;
-  orchStreamText: string;
-  orchSteps: OrchStep[];
+  /** Last focused terminal per project (UI state only). */
+  activeTerminal: Record<string, string>;
+  harnessSection: HarnessSection;
+  /** Session to select when opening the runs tab */
+  runsFocus: string | null;
+  openRuns(projectId: string, sessionId: string | null): void;
+  /** File key to open in the harness section (e.g. from a warning link) */
+  harnessFocus: string | null;
+  openHarness(section: HarnessSection, focus?: string | null): void;
   setProject(id: string | null): void;
-  setThread(id: string | null): void;
+  setCurrentView(view: AppView): void;
   setActiveTab(tab: ProjectTab): void;
   toggleSidebar(): void;
-  setFocus(focus: string): void;
-  setSelectedTask(id: string | null): void;
-  appendOrchDelta(text: string): void;
-  addOrchStep(step: OrchStep): void;
-  resetOrchStream(): void;
+  setActiveTerminal(projectId: string, ptyId: string | null): void;
+  /** Jump to a project terminal (used by notifications). */
+  openTerminal(projectId: string, ptyId: string): void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
   currentProjectId: null,
-  currentThreadId: null,
-  activeTab: 'chat',
+  currentView: 'project',
+  activeTab: 'terminal',
   sidebarCollapsed: false,
-  focus: 'all',
-  selectedTaskId: null,
-  orchStreaming: false,
-  orchStreamText: '',
-  orchSteps: [],
-  setProject: (id) => set({ currentProjectId: id, currentThreadId: null }),
-  setThread: (id) => set({ currentThreadId: id }),
+  activeTerminal: {},
+  harnessSection: 'overview',
+  runsFocus: null,
+  openRuns: (projectId, sessionId) => set({ currentProjectId: projectId, currentView: 'project', activeTab: 'runs', runsFocus: sessionId }),
+  harnessFocus: null,
+  openHarness: (section, focus = null) => set({ currentView: 'project', activeTab: 'harness', harnessSection: section, harnessFocus: focus }),
+  setProject: (id) => set({ currentProjectId: id, currentView: 'project' }),
+  setCurrentView: (view) => set({ currentView: view }),
   setActiveTab: (tab) => set({ activeTab: tab }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
-  setFocus: (focus) => set({ focus }),
-  setSelectedTask: (id) => set({ selectedTaskId: id }),
-  appendOrchDelta: (text) =>
-    set((s) => ({ orchStreaming: true, orchStreamText: s.orchStreamText + text })),
-  addOrchStep: (step) =>
-    set((s) => ({ orchSteps: [...s.orchSteps, step] })),
-  resetOrchStream: () =>
-    set({ orchStreaming: false, orchStreamText: '', orchSteps: [] }),
+  setActiveTerminal: (projectId, ptyId) =>
+    set((s) => {
+      const next = { ...s.activeTerminal };
+      if (ptyId) next[projectId] = ptyId;
+      else delete next[projectId];
+      return { activeTerminal: next };
+    }),
+  openTerminal: (projectId, ptyId) =>
+    set((s) => ({
+      currentProjectId: projectId,
+      currentView: 'project',
+      activeTab: 'terminal',
+      activeTerminal: { ...s.activeTerminal, [projectId]: ptyId },
+    })),
 }));

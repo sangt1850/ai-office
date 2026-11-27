@@ -1,30 +1,22 @@
 import { useState, useCallback } from 'react';
 import { useAppStore } from '../stores/app';
-import { useWs, type WsEvent } from '../hooks/useWs';
 import { Sidebar } from './Sidebar';
+import { Notifier } from './Notifier';
 import { ProjectView } from './ProjectView';
 import { ProjectSetup } from './ProjectSetup';
-import type { DoctorCheck, Task } from '@ai-office/shared';
+import { SettingsView } from './SettingsView';
+import { GlobalView } from './GlobalView';
+import { ProposalsView } from './ProposalsView';
+import { HealthView } from './HealthView';
+import type { DoctorCheck } from '@ai-office/shared';
 
 interface Props {
   doctor: { ok: boolean; checks: DoctorCheck[] } | null;
 }
 
 export function AppShell({ doctor }: Props) {
-  const { currentProjectId, setProject } = useAppStore();
-  const [lastWsEvent, setLastWsEvent] = useState<WsEvent | null>(null);
+  const { currentProjectId, currentView, setProject, openHarness } = useAppStore();
   const [showProjectSetup, setShowProjectSetup] = useState(false);
-
-  // WebSocket — forward all events to ProjectView via state
-  useWs({
-    projectId: currentProjectId,
-    onEvent: (event) => {
-      setLastWsEvent({ ...event, _seq: Date.now() } as WsEvent & { _seq: number });
-      if (event.type === 'task.updated') {
-        void (event.payload as Task | undefined);
-      }
-    },
-  });
 
   const handleAddProject = useCallback(() => {
     setShowProjectSetup(true);
@@ -38,7 +30,8 @@ export function AppShell({ doctor }: Props) {
   if (showProjectSetup) {
     return (
       <ProjectSetup
-        onCreated={(project) => handleProjectCreated(project.id)}
+        onCreated={(project, opts) => { handleProjectCreated(project.id); if (opts?.bootstrap) openHarness('bootstrap'); }}
+        onCancel={() => setShowProjectSetup(false)}
       />
     );
   }
@@ -48,15 +41,21 @@ export function AppShell({ doctor }: Props) {
       <Sidebar doctor={doctor} onAddProject={handleAddProject} />
 
       <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
-        {currentProjectId ? (
-          <ProjectView
-            projectId={currentProjectId}
-            wsEvent={lastWsEvent}
-          />
+        {currentView === 'settings' ? (
+          <SettingsView />
+        ) : currentView === 'global' ? (
+          <GlobalView />
+        ) : currentView === 'proposals' ? (
+          <ProposalsView />
+        ) : currentView === 'health' ? (
+          <HealthView />
+        ) : currentProjectId ? (
+          <ProjectView projectId={currentProjectId} />
         ) : (
           <WelcomeScreen onAddProject={handleAddProject} />
         )}
       </main>
+      <Notifier />
     </div>
   );
 }
