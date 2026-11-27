@@ -17,8 +17,10 @@
 5. 실행 기록은 **Claude Code가 남기는 transcript 파일을 읽는다**. 앱이 대화 내용을 따로 저장하지 않는다.
 6. 하네스 변경은 **완전 수동 승인**이다. 앱은 감지·분류·초안·정리 제안까지만 하고, 추가·수정·삭제는 모두 diff 미리보기 → 사용자 승인 후에만 쓴다. 자동 적용·자동 삭제 모드를 만들지 않는다. 사용자가 직접 고친 내용을 덮어쓰지 않는다.
 7. 프로젝트마다 **개인 모드**(`.claude/settings.local.json`, 커밋 안 됨)와 **팀 모드**(`.claude/settings.json`, `CLAUDE.md`, 커밋 대상)를 고른다. 기본은 개인 모드. 앱 상태 보고 훅은 항상 개인 모드로 설치한다.
-8. 앱이 직접 Claude를 부르는 것은 bootstrap, 래칫 초안, 점검, 대화형 수정(Claude에게 수정 요청)뿐이고 **oneshot**으로 부른다. 기본 모델은 haiku, 대화 패널에서 sonnet을 고를 수 있다. 이때 Claude는 초안만 만들고 파일을 쓰지 않는다. 평소 사용량은 터미널을 직접 쓰는 것과 같아야 한다.
-9. 1순위 플랫폼은 **Windows**(Git Bash/PowerShell). macOS/Linux도 동작해야 한다. 훅 스크립트는 셸 스크립트가 아니라 **Node**로 작성한다.
+8. 앱이 직접 Claude를 부르는 것은 bootstrap, 래칫 초안, 점검, 대화형 수정(Claude에게 수정 요청), 오류 이슈 분석뿐이고 **oneshot**으로 부른다. 기본 모델은 haiku, 대화 패널에서 sonnet을 고를 수 있다. 이때 Claude는 초안만 만들고 파일을 쓰지 않는다. 평소 사용량은 터미널을 직접 쓰는 것과 같아야 한다.
+9. 1순위 플랫폼은 **Windows**(Git Bash/PowerShell)와 **Linux**(미니 PC 홈 서버 배포). macOS도 동작해야 한다. 훅 스크립트는 셸 스크립트가 아니라 **Node**로 작성한다.
+10. 실행 모드는 **로컬 전용(기본)**과 **원격 허용** 두 가지다. 원격 허용은 관리자 계정(ID/비밀번호, scrypt 해시)과 허용 IP 목록으로 보호하고, HTTPS는 Tailscale·리버스 프록시에 맡긴다. DB는 인스턴스마다 로컬 SQLite이고 원격 DB를 두지 않는다. 다중 사용자 계정은 만들지 않는다.
+11. 운영 관찰(대시보드, 시스템·디스크, 오류 이슈, 개발 서버·포트, 헬스체크, Git 현황)은 **읽고 보여주기**와 **사용자가 누른 동작**(개발 서버 시작·중지, 확인 후 프로세스 종료)만 한다. 앱은 프로젝트 소스 코드와 로그 파일을 쓰거나 지우지 않는다. 오류 분석 결과는 텍스트로만 보여주고, 수정은 사용자가 터미널에서 한다.
 
 ## 금지
 
@@ -38,7 +40,8 @@ packages/
   server/   Fastify + WS + SQLite + node-pty
     src/platform/     OS 차이 (spawn, pty, 경로, 프로세스 종료)
     src/claude/       oneshot runner, stream-json 파서, 훅 입력 파서, transcript 읽기·분석
-    src/core/         project, terminal, status, account, harness/(파일·검증·병합·쓰기·assist), hook-library, bootstrap, runs, ratchet, health, library
+    src/core/         project, terminal, status, account, auth, harness/(파일·검증·병합·쓰기·assist), hook-library, bootstrap, runs, ratchet, health, library
+    src/core/ops/     운영 관찰: metrics, disk-usage, devserver, ports, probes, git-status, issues/(parse·mask·store·tailer·assist)
   server/hook-library/  Claude Code가 실행하는 훅 스크립트(Node, 의존성 없음)
     src/api/          REST 라우트, WS
     src/db/           마이그레이션(SQL 파일), 연결
@@ -61,6 +64,8 @@ pnpm lint
 pnpm test:live      # 실제 claude 호출. 필요할 때만 수동 실행
 pnpm e2e            # Playwright E2E (가짜 CLI, 격리 데이터 폴더, 포트 4100/5180)
 pnpm e2e:live       # 실제 claude(haiku)로 도는 E2E. 소량 토큰 사용
+pnpm build && pnpm start   # 빌드한 웹까지 서버 한 포트(4000)로 제공 (미니 PC 배포, docs/deploy-linux.md)
+pnpm admin:reset    # 원격 접속 관리자 계정·세션 초기화 (서버 PC에서)
 ```
 
 ## 코딩 규칙
