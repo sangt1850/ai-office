@@ -10,3 +10,6 @@ dist/
 logs/
 transcripts/
 .aioffice/
+e2e/.data/
+test-results/
+playwright-report/
