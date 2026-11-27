@@ -1,50 +1,53 @@
 # AI Office
 
-개발자 1인용 로컬 멀티 에이전트 오케스트레이터. 프로젝트(여러 repo 묶음)마다 콘솔 1개에서 대화하면, 오케스트레이터가 판단해서 repo별 Claude Code 에이전트에 일을 나눠 맡긴다.
+개발자 1인용 로컬 앱. 여러 프로젝트의 **Claude Code 터미널을 한 화면에서 관리**하고, 프로젝트마다 **하네스(CLAUDE.md, agents, skills, hooks, 권한)를 세팅·관찰·개선**하도록 돕는다.
 
 - 상세 설계: `docs/ARCHITECTURE.md` (기준 문서. 충돌 시 이 문서가 우선)
 - UI 설계: `docs/UI.md`
 - 진행 계획과 체크리스트: `docs/PLAN.md` (작업 시작 전 현재 Phase 확인, 완료 시 체크)
-- PoC 결과: `docs/poc.md` (P1에서 작성)
+- 실사용 피드백: `docs/feedback.md`
+- 이전 설계(멀티 에이전트 오케스트레이터, 폐기): `docs/archive/`. 참고만 하고 되살리지 않는다.
 
 ## 확정된 결정 (바꾸려면 사용자에게 먼저 확인)
 
 1. CLI는 **Claude Code만** 사용한다. Codex, Gemini 어댑터를 만들지 않는다.
-2. 에이전트는 **사용자가 구성하지 않는다**. unit(repo 또는 하위 폴더)마다 필요할 때 자동 생성한다.
-3. 작업은 unit의 **현재 브랜치에서 직접** 한다. worktree를 쓰지 않는다. unit당 동시 작업은 1개(큐).
-4. 모든 에이전트는 headless `claude -p` + **stream-json 입출력**으로 실행한다. stdin은 세션이 끝날 때까지 열어둔다.
-5. 권한 요청과 실행 중 지시 주입은 **stream-json control 프로토콜**로 처리한다. MCP permission 도구를 쓰지 않는다.
-6. 오케스트레이터는 `wait` 폴링을 하지 않는다. 작업 완료는 **서버가 오케 세션에 주입**한다.
-7. 사용량 절감이 기본값이다. 포커스 unit이면 오케를 거치지 않는다. 모델 기본값은 오케 sonnet, unit sonnet(effort low), one-shot haiku.
-8. 1순위 플랫폼은 **Windows**(Git Bash/PowerShell). macOS/Linux도 동작해야 한다.
+2. 프로젝트마다 **Claude Code 터미널**을 띄워 쓴다(탭으로 여러 개 가능). 작업 분배는 Claude Code 자체 서브에이전트에 맡기고, 앱은 오케스트레이터·작업 큐·위임 MCP를 만들지 않는다.
+3. 터미널은 **node-pty로 `claude` CLI를 그대로 실행하고 xterm.js로 보여준다**(headless `-p`나 채팅 UI가 아니다). 사용자가 평소 쓰는 터미널 UX(plan mode, `/` 명령 등)를 그대로 유지한다. 앱이 입력을 가로채거나 바꾸지 않는다.
+4. 상태 파악은 **Claude Code 훅 → 앱 서버 HTTP 보고**로 한다. 화면 출력(ANSI)을 파싱해서 상태를 추측하지 않는다.
+5. 실행 기록은 **Claude Code가 남기는 transcript 파일을 읽는다**. 앱이 대화 내용을 따로 저장하지 않는다.
+6. 하네스 변경은 **완전 수동 승인**이다. 앱은 감지·분류·초안·정리 제안까지만 하고, 추가·수정·삭제는 모두 diff 미리보기 → 사용자 승인 후에만 쓴다. 자동 적용·자동 삭제 모드를 만들지 않는다. 사용자가 직접 고친 내용을 덮어쓰지 않는다.
+7. 프로젝트마다 **개인 모드**(`.claude/settings.local.json`, 커밋 안 됨)와 **팀 모드**(`.claude/settings.json`, `CLAUDE.md`, 커밋 대상)를 고른다. 기본은 개인 모드. 앱 상태 보고 훅은 항상 개인 모드로 설치한다.
+8. 앱이 직접 Claude를 부르는 것은 bootstrap, 래칫 초안, 점검, 대화형 수정(Claude에게 수정 요청)뿐이고 **oneshot**으로 부른다. 기본 모델은 haiku, 대화 패널에서 sonnet을 고를 수 있다. 이때 Claude는 초안만 만들고 파일을 쓰지 않는다. 평소 사용량은 터미널을 직접 쓰는 것과 같아야 한다.
+9. 1순위 플랫폼은 **Windows**(Git Bash/PowerShell). macOS/Linux도 동작해야 한다. 훅 스크립트는 셸 스크립트가 아니라 **Node**로 작성한다.
 
 ## 금지
 
-- Multica(github.com/multica-ai/multica) 코드 복사 금지. 라이선스상 UI 코드를 쓰면 Multica 브랜딩을 유지해야 한다. 개념과 프로토콜만 참고하고 직접 구현한다.
-- `claude --resume latest`, `--continue` 금지. 세션 ID는 항상 서버가 발급하고 명시한다.
-- 경로 하드코딩 금지. 경로는 config나 DB 값에서 `path` 모듈로 조합한다.
+- Multica(github.com/multica-ai/multica) 코드 복사 금지. 개념만 참고하고 UI는 직접 구현한다.
+- 사용자 전역 설정(`~/.claude.json`, `~/.claude/settings.json`)을 사용자 승인 없이 바꾸지 않는다. `claude mcp add -s user` 같은 전역 등록 금지.
+- `claude --continue`, `--resume latest` 금지. 재개는 transcript에서 고른 세션 ID를 명시한다.
+- 경로 하드코딩 금지. 경로는 config, DB 값, `platform/`의 헬퍼에서 `path` 모듈로 조합한다.
 - OS 분기는 `packages/server/src/platform/` 밖에 두지 않는다.
-- CLI 출력을 신뢰하지 않는다. 모든 이벤트는 zod로 파싱하고, 모르는 이벤트는 버리지 말고 raw로 보관한다.
-- 서버 데이터를 Zustand에 저장하지 않는다(TanStack Query가 소유).
-- 범위 밖 기능(테마, 사무실 시각화, Slack, 칸반 우선 화면 등)을 PLAN.md에 없는데 추가하지 않는다.
+- Claude Code 내부 형식(훅 입력, transcript, settings 스키마)을 신뢰하지 않는다. 파서는 `src/claude/` 한 곳에 두고 zod로 파싱하며, 모르는 필드·이벤트는 버리지 말고 raw로 보관한다.
+- 범위 밖 기능(테마, 사무실 시각화, Slack, 오케스트레이션 부활 등)을 PLAN.md에 없는데 추가하지 않는다.
 
 ## 구조
 
 ```
 packages/
-  shared/   zod 스키마와 타입 (API, WS 이벤트, AgentEvent). 런타임 의존성 최소
-  server/   Fastify + WS + SQLite + Claude 실행 + MCP
-    src/platform/     OS 차이 (spawn, 경로, 셸)
-    src/claude/       Runner, 파서, control 프로토콜, 세션
-    src/core/         project, unit, thread, task, queue, orchestrator
-    src/mcp/          오케·unit용 MCP 서버
-    src/git/          기준점, diff, 커밋, 되돌리기
+  shared/   zod 스키마와 타입 (API, WS 메시지, 훅 이벤트, 모델). 런타임 의존성 최소
+  server/   Fastify + WS + SQLite + node-pty
+    src/platform/     OS 차이 (spawn, pty, 경로, 프로세스 종료)
+    src/claude/       oneshot runner, stream-json 파서, 훅 입력 파서, transcript 읽기·분석
+    src/core/         project, terminal, status, account, harness/(파일·검증·병합·쓰기·assist), hook-library, bootstrap, runs, ratchet, health, library
+  server/hook-library/  Claude Code가 실행하는 훅 스크립트(Node, 의존성 없음)
     src/api/          REST 라우트, WS
-    src/db/           마이그레이션(SQL 파일), 리포지토리
-  web/      Vite + React + shadcn/ui + Tailwind v4
+    src/db/           마이그레이션(SQL 파일), 연결
+  web/      Vite + React 19 + Tailwind v4 + xterm.js
 tools/
-  fake-claude/      fixtures를 재생하는 가짜 CLI (테스트용)
-fixtures/           실제 claude stream-json 녹화본
+  fake-claude/      fixtures를 재생하는 가짜 CLI (oneshot 테스트용)
+fixtures/           실제 claude 출력 녹화본(stream-json, hooks/, transcripts/)
+e2e/                Playwright E2E (*.live.spec.ts는 실제 claude)
+docs/archive/       폐기된 오케스트레이터 설계
 ```
 
 ## 명령
@@ -56,15 +59,18 @@ pnpm test           # vitest (fake-claude 사용, 토큰 소비 없음)
 pnpm typecheck
 pnpm lint
 pnpm test:live      # 실제 claude 호출. 필요할 때만 수동 실행
+pnpm e2e            # Playwright E2E (가짜 CLI, 격리 데이터 폴더, 포트 4100/5180)
+pnpm e2e:live       # 실제 claude(haiku)로 도는 E2E. 소량 토큰 사용
 ```
 
 ## 코딩 규칙
 
-- TypeScript strict, `any` 금지. 외부 입력(HTTP, WS, CLI 출력, config, LLM 결과)은 모두 zod 파싱.
+- TypeScript strict, `any` 금지. 외부 입력(HTTP, WS, 훅 보고, transcript, settings 파일, config, LLM 결과)은 모두 zod 파싱.
 - 서버 모듈은 이벤트를 EventBus로 발행하고, WS 계층이 브로드캐스트한다. 모듈끼리 WS를 직접 호출하지 않는다.
-- DB 마이그레이션은 `src/db/migrations/NNN_name.sql`로만 추가한다. 기존 파일은 수정하지 않는다.
-- 자식 프로세스는 반드시 `platform.spawn`으로 실행한다(Windows `claude.cmd` 처리, UTF-8, 종료 처리 포함).
-- stdout 리더를 먼저 붙이고 나서 stdin에 쓴다(Windows 파이프 데드락 방지).
-- 테스트는 fake-claude 기반으로 작성한다. 실제 claude가 필요한 테스트는 `*.live.test.ts`로 분리한다.
+- DB 마이그레이션은 `src/db/migrations/NNN_name.sql`로만 추가한다. 기존 파일은 수정하지 않는다. 폐기된 테이블(task, session 등)도 기존 마이그레이션을 고치지 말고 새 마이그레이션으로 정리한다.
+- 자식 프로세스는 `platform`의 `spawnClaude`/`spawnClaudePty`로만 실행한다(Windows `claude.cmd` 처리, UTF-8, 종료 처리 포함).
+- 하네스 파일 쓰기는 `core/harness`의 쓰기 함수 하나로만 한다(diff 생성, 백업, 변경 이력 기록을 한 곳에서).
+- 테스트는 fake-claude와 임시 디렉터리 기반으로 작성한다. 실제 claude가 필요한 테스트는 `*.live.test.ts`로 분리한다.
+- 웹은 현재 컴포넌트 로컬 state + `api()` 호출을 쓴다. Zustand에는 UI 상태(선택, 탭, 접힘)만 둔다. 서버 데이터 캐시가 필요해지면 TanStack Query를 도입한다.
 - UI 텍스트는 한국어. 코드, 커밋 메시지, 로그는 영어.
 - 작업을 마치면 `pnpm typecheck && pnpm test`를 돌리고, 실행한 것과 건너뛴 것을 보고한다.
