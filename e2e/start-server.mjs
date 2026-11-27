@@ -14,6 +14,9 @@ const env = {
   ...process.env,
   AI_OFFICE_DATA_DIR: dataDir,
   AI_OFFICE_PORT: process.env.E2E_API_PORT ?? '4100',
+  // Faster host samples so ops screens and alerts update quickly in tests
+  AIOFFICE_OPS_INTERVAL_MS: '500',
+  AIOFFICE_LOG_POLL_MS: '300',
 };
 if (live) {
   // Real claude: cheap model, and ask for permissions so prompts can be tested
