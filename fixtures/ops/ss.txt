@@ -1,0 +1,4 @@
+LISTEN 0      4096       0.0.0.0:4000      0.0.0.0:*    users:(("node",pid=1201,fd=21))
+LISTEN 0      511           [::]:5173         [::]:*    users:(("node",pid=1300,fd=30),("node",pid=1301,fd=30))
+LISTEN 0      128     127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=600,fd=13))
+LISTEN 0      100          *:6301             *:*

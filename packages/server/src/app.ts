@@ -15,12 +15,17 @@ import { registerHookLibraryRoutes } from './api/hook-library.js';
 import { registerRunsRoutes } from './api/runs.js';
 import { registerRatchetRoutes } from './api/ratchet.js';
 import { registerHealthLibraryRoutes } from './api/health-library.js';
-
-const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+import { registerAuthRoutes } from './api/auth.js';
+import { registerStaticRoutes } from './api/static.js';
+import { registerOpsRoutes } from './api/ops.js';
+import { registerDevServerRoutes } from './api/ops-devservers.js';
+import { registerProbeGitRoutes } from './api/ops-probes-git.js';
+import { registerIssueRoutes } from './api/ops-issues.js';
+import { authorize, originAllowed } from './core/auth.js';
 
 /** Build the Fastify app without listening (used by index.ts and tests). */
 export async function buildApp(): Promise<FastifyInstance> {
-  const config = loadConfig();
+  loadConfig();
   const app = Fastify({
     logger: false,
     bodyLimit: 20 * 1024 * 1024,
@@ -47,14 +52,20 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   await app.register(websocket);
 
+  // Access control (ARCHITECTURE 19): allowed IPs → local → session cookie / Bearer token.
+  // The WebSocket carries terminal input, so it gets the same check plus an Origin check.
   app.addHook('onRequest', async (request, reply) => {
-    const url = request.url;
-    if (url === '/api/health' || url === '/api/doctor' || url === '/ws') return;
-    if (!url.startsWith('/api/')) return;
-    if (LOCAL.has(request.ip)) return;
-    const token = request.headers['authorization']?.replace('Bearer ', '');
-    if (token !== config.server.token) {
-      reply.code(401).send({ error: 'Unauthorized' });
+    const urlPath = request.url.split('?')[0] ?? '';
+    const isWs = urlPath === '/ws';
+    if (!isWs && !urlPath.startsWith('/api/')) return; // static web files
+    if (isWs && !originAllowed(request.headers.origin, request.headers.host)) {
+      reply.code(403).send({ error: 'Origin not allowed' });
+      return reply;
+    }
+    const decision = authorize({ socketIp: request.socket.remoteAddress, headers: request.headers, path: urlPath });
+    if (!decision.ok) {
+      reply.code(decision.status).send({ error: decision.error });
+      return reply;
     }
   });
 
@@ -79,6 +90,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerRunsRoutes(app);
   registerRatchetRoutes(app);
   registerHealthLibraryRoutes(app);
+  registerAuthRoutes(app);
+  registerOpsRoutes(app);
+  registerDevServerRoutes(app);
+  registerProbeGitRoutes(app);
+  registerIssueRoutes(app);
+  registerStaticRoutes(app);
 
   return app;
 }

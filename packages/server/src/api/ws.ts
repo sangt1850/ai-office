@@ -4,6 +4,7 @@ import { WsClientMessageSchema } from '@ai-office/shared';
 import { eventBus } from '../event-bus.js';
 import { terminalService } from '../core/terminal-service.js';
 import { writeLoginPty, resizeLoginPty } from '../core/account-service.js';
+import { opsMetrics } from '../core/ops/metrics.js';
 
 const OPEN = 1;
 
@@ -24,6 +25,7 @@ export function registerWsRoutes(app: FastifyInstance): void {
 
   app.get('/ws', { websocket: true }, (socket: WebSocket) => {
     clients.add(socket);
+    let watchingOps = false;
 
     socket.on('message', (raw: Buffer) => {
       let data: unknown;
@@ -49,6 +51,9 @@ export function registerWsRoutes(app: FastifyInstance): void {
           terminalService.write(msg.ptyId, msg.data);
           writeLoginPty(msg.ptyId, msg.data);
           break;
+        case 'ops.watch':
+          if (msg.on !== watchingOps) { watchingOps = msg.on; opsMetrics.watch(msg.on); }
+          break;
         case 'pty.resize':
           terminalService.resize(msg.ptyId, msg.cols, msg.rows);
           resizeLoginPty(msg.ptyId, msg.cols, msg.rows);
@@ -58,6 +63,7 @@ export function registerWsRoutes(app: FastifyInstance): void {
 
     socket.on('close', () => {
       clients.delete(socket);
+      if (watchingOps) { watchingOps = false; opsMetrics.watch(false); }
       for (const set of subscribers.values()) set.delete(socket);
     });
   });

@@ -10,6 +10,11 @@ import { ensureAccountSymlinks } from './core/account-service.js';
 import { ensureStatusScript } from './core/hook-installer.js';
 import { setAssistRunner } from './core/harness/assist.js';
 import { ensureLibraryScripts } from './core/hook-library.js';
+import { opsMetrics } from './core/ops/metrics.js';
+import { stopAll as stopDevServers } from './core/ops/devserver.js';
+import { startProbes, stopProbes } from './core/ops/probes.js';
+import { allStatus as gitStatus } from './core/ops/git-status.js';
+import { startTailer, stopTailer } from './core/ops/issues/tailer.js';
 
 async function main() {
   const config = loadConfig();
@@ -31,6 +36,12 @@ async function main() {
       if (prompt.startsWith('Find rules that directly contradict')) {
         return JSON.stringify({ conflicts: [{ a: '테스트는 커밋 전에 항상 실행', b: '테스트는 요청할 때만 실행', why: '테스트 실행 시점이 서로 다릅니다' }] });
       }
+      if (prompt.startsWith('ISSUE:')) {
+        const title = /제목: (.*)/.exec(prompt)?.[1] ?? '';
+        const msg = /--- NEW USER MESSAGE ---\n([\s\S]*)$/.exec(prompt)?.[1]?.trim() ?? '';
+        const read = opts.readDirs?.length ? ` (읽은 폴더 ${opts.readDirs.length}개)` : '';
+        return `원인: ${title}\n질문: ${msg}${read}\n수정 방향: 연결 설정을 확인하세요.`;
+      }
       if (prompt.startsWith('RATCHET:')) {
         return JSON.stringify({ category: 'unknown', title: 'Claude가 분류한 제목', prescription: 'CLAUDE.md에 한 줄', rule: 'Claude가 쓴 규칙: 패키지 매니저는 pnpm만 쓴다' });
       }
@@ -47,6 +58,10 @@ async function main() {
 
   const shutdown = async () => {
     console.log('[ai-office] shutting down...');
+    opsMetrics.stop();
+    stopDevServers();
+    stopProbes();
+    stopTailer();
     terminalService.destroyAll();
     closeDb();
     await app.close();
@@ -61,6 +76,10 @@ async function main() {
 
   await app.listen({ host: config.server.host, port: config.server.port });
   console.log(`[ai-office] server ready at http://${config.server.host}:${config.server.port}`);
+  opsMetrics.start();
+  startProbes();
+  startTailer();
+  setTimeout(() => { void gitStatus().catch(() => {}); }, 2000).unref();
   // Find proposals from recent sessions once at startup (in the background)
   if (process.env['AIOFFICE_FAKE_ASSIST'] !== '1') {
     setTimeout(() => {

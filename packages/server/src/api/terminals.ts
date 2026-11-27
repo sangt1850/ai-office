@@ -13,6 +13,7 @@ const CreateTerminalBody = z.object({
   rows: z.number().int().min(2).max(500).default(30),
   accountId: z.string().optional(),
   resumeSessionId: z.string().optional(),
+  initialPrompt: z.string().max(500).optional(),
 });
 
 const RenameBody = z.object({

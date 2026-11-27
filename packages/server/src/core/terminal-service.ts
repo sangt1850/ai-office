@@ -30,6 +30,8 @@ export interface CreateTerminalOptions {
   rows: number;
   accountId?: string;
   resumeSessionId?: string;
+  /** First message for a new session (one line; the user still sees and drives the terminal). */
+  initialPrompt?: string;
 }
 
 export interface TerminalSummary {
@@ -38,7 +40,7 @@ export interface TerminalSummary {
   label: string;
 }
 
-export function terminalArgs(opts: { model: string; extraArgs: string[]; resumeSessionId?: string }): string[] {
+export function terminalArgs(opts: { model: string; extraArgs: string[]; resumeSessionId?: string; initialPrompt?: string }): string[] {
   const args: string[] = [];
   if (opts.model) args.push('--model', opts.model);
   if (opts.resumeSessionId) {
@@ -46,6 +48,7 @@ export function terminalArgs(opts: { model: string; extraArgs: string[]; resumeS
     args.push('--resume', opts.resumeSessionId);
   }
   args.push(...opts.extraArgs);
+  if (opts.initialPrompt && !opts.resumeSessionId) args.push(opts.initialPrompt.replace(/[\r\n]+/g, ' ').slice(0, 500));
   return args;
 }
 
@@ -94,6 +97,7 @@ class TerminalService {
       model: config.claude.terminalModel,
       extraArgs: config.claude.extraArgs,
       resumeSessionId: opts.resumeSessionId,
+      initialPrompt: opts.initialPrompt,
     });
 
     const ptyProcess = spawnClaudePty(args, {
@@ -143,6 +147,18 @@ class TerminalService {
       }
     }
     return result.sort((a, b) => a.index - b.index);
+  }
+
+  /** Live terminals with their process id (0 while a Windows pty is still starting). */
+  liveProcesses(): { ptyId: string; projectId: string; label: string; pid: number }[] {
+    const out: { ptyId: string; projectId: string; label: string; pid: number }[] = [];
+    for (const e of this.entries.values()) {
+      if (e.dead) continue;
+      let pid = 0;
+      try { pid = e.pty.pid; } catch { pid = 0; }
+      out.push({ ptyId: e.ptyId, projectId: e.projectId, label: e.label, pid });
+    }
+    return out;
   }
 
   has(ptyId: string): boolean {

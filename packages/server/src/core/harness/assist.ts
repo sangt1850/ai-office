@@ -136,6 +136,18 @@ export function callModel(prompt: string, opts: { model?: string; projectId?: st
   return runner(prompt, { model, env });
 }
 
+/** Model call that may read the given folders (read-only), through the same test-replaceable runner. */
+export function callModelReadOnly(prompt: string, opts: { model?: string; projectId?: string | null; readDirs?: string[] }): Promise<string> {
+  const model = opts.model ?? loadConfig().claude.oneshotModel;
+  const env = opts.projectId ? getProjectAccountEnv(opts.projectId) : {};
+  return runner(prompt, { model, env, readDirs: opts.readDirs });
+}
+
+/** Append a plain message to a conversation thread (no draft). */
+export function appendThreadMessage(threadKey: string, role: 'user' | 'assistant', text: string): void {
+  addMessage(threadKey, role, text, null, null);
+}
+
 export async function assistTurn(input: {
   threadKey: string;
   projectId: string | null;
