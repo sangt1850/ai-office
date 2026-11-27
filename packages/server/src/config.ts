@@ -47,6 +47,9 @@ export function loadConfig(): AppConfig {
   _config = AppConfigSchema.parse(raw);
   const portOverride = Number(process.env['AI_OFFICE_PORT']);
   if (Number.isInteger(portOverride) && portOverride > 0) _config.server.port = portOverride;
+  const hostOverride = process.env['AI_OFFICE_HOST'];
+  if (hostOverride) _config.server.host = hostOverride;
+  if (_bootHost === undefined) _bootHost = _config.server.host;
 
   // Ensure subdirectories exist
   for (const sub of ['hooks', 'backups', 'logs']) {
@@ -72,7 +75,39 @@ export function updateClaudeConfig(patch: { terminalModel?: string; oneshotModel
   return next;
 }
 
+/** Host the running server was started with (config changes need a restart). */
+let _bootHost: string | undefined;
+export function getBootHost(): string {
+  return _bootHost ?? loadConfig().server.host;
+}
+
+/** Save server.host in config.yaml. Takes effect after a restart. */
+export function updateServerHost(host: string): AppConfig {
+  const configPath = path.join(getDataDir(), 'config.yaml');
+  const raw = fs.existsSync(configPath)
+    ? ((parseYaml(fs.readFileSync(configPath, 'utf-8')) as Record<string, unknown>) ?? {})
+    : {};
+  const server = { ...((raw['server'] as Record<string, unknown> | undefined) ?? {}) };
+  server['host'] = host;
+  raw['server'] = server;
+  AppConfigSchema.parse(raw);
+  fs.writeFileSync(configPath, stringifyYaml(raw), 'utf-8');
+  const cur = loadConfig();
+  // Keep the running value in memory; only the file changes.
+  return { ...cur, server: { ...cur.server } };
+}
+
+/** Host saved in config.yaml (may differ from the running host until restart). */
+export function savedServerHost(): string {
+  const configPath = path.join(getDataDir(), 'config.yaml');
+  if (!fs.existsSync(configPath)) return '127.0.0.1';
+  const raw = (parseYaml(fs.readFileSync(configPath, 'utf-8')) as Record<string, unknown>) ?? {};
+  const server = (raw['server'] as Record<string, unknown> | undefined) ?? {};
+  return typeof server['host'] === 'string' ? server['host'] : '127.0.0.1';
+}
+
 export function resetConfig(): void {
   _config = undefined;
   _dataDir = undefined;
+  _bootHost = undefined;
 }

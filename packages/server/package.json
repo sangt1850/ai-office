@@ -10,7 +10,9 @@
     "lint": "echo ok",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:live": "vitest run --config vitest.live.config.ts"
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "admin:reset": "node --import tsx/esm scripts/admin-reset.ts",
+    "start": "node --import tsx/esm src/index.ts"
   },
   "dependencies": {
     "@ai-office/shared": "workspace:*",

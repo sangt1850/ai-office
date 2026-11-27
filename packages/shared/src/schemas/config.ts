@@ -4,6 +4,8 @@ export const ServerConfigSchema = z.object({
   host: z.string().default('127.0.0.1'),
   port: z.number().int().default(4000),
   token: z.string().min(1),
+  /** Built web UI folder to serve. Empty = packages/web/dist next to the server package. */
+  webDir: z.string().optional(),
 });
 
 export const ClaudeConfigSchema = z.object({
