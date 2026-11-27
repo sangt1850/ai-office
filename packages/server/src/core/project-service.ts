@@ -4,8 +4,6 @@ import path from 'node:path';
 import { getDb } from '../db/index.js';
 import { normalizePath } from '../platform/index.js';
 import { scanUnitsFromDir, type UnitCandidate } from './unit-scanner.js';
-import { cancelTask } from './task-service.js';
-import { sessionManager } from '../claude/index.js';
 import type { Project, Unit } from '@ai-office/shared';
 
 function rowToProject(row: Record<string, unknown>): Project {
@@ -13,6 +11,9 @@ function rowToProject(row: Record<string, unknown>): Project {
     id: row['id'] as string,
     name: row['name'] as string,
     rootPath: row['root_path'] as string,
+    accountId: (row['account_id'] as string | null) ?? null,
+    harnessMode: row['harness_mode'] === 'team' ? 'team' : 'personal',
+    statusHook: Number(row['status_hook'] ?? 0) === 1,
     createdAt: row['created_at'] as string,
     archivedAt: (row['archived_at'] as string | null) ?? null,
   };
@@ -32,17 +33,34 @@ function rowToUnit(row: Record<string, unknown>): Unit {
   };
 }
 
-export function createProject(rootPath: string, name?: string): string {
+export interface CreateProjectOptions {
+  accountId?: string;
+  harnessMode?: 'personal' | 'team';
+}
+
+export function createProject(rootPath: string, name?: string, opts: CreateProjectOptions = {}): string {
   const db = getDb();
   const id = randomUUID();
   const resolvedPath = normalizePath(rootPath);
   const derivedName = name ?? path.basename(resolvedPath);
 
   db.prepare(
-    `INSERT INTO project (id, name, root_path) VALUES (?, ?, ?)`
-  ).run(id, derivedName, resolvedPath);
+    `INSERT INTO project (id, name, root_path, account_id, harness_mode) VALUES (?, ?, ?, ?, ?)`
+  ).run(id, derivedName, resolvedPath, opts.accountId ?? null, opts.harnessMode ?? 'personal');
 
   return id;
+}
+
+export function updateProject(
+  id: string,
+  patch: { name?: string; accountId?: string | null; harnessMode?: 'personal' | 'team'; statusHook?: boolean },
+): Project | undefined {
+  const db = getDb();
+  if (patch.name !== undefined) db.prepare(`UPDATE project SET name = ? WHERE id = ?`).run(patch.name, id);
+  if (patch.accountId !== undefined) db.prepare(`UPDATE project SET account_id = ? WHERE id = ?`).run(patch.accountId, id);
+  if (patch.harnessMode !== undefined) db.prepare(`UPDATE project SET harness_mode = ? WHERE id = ?`).run(patch.harnessMode, id);
+  if (patch.statusHook !== undefined) db.prepare(`UPDATE project SET status_hook = ? WHERE id = ?`).run(patch.statusHook ? 1 : 0, id);
+  return getProject(id);
 }
 
 export function getProject(id: string): Project | undefined {
@@ -59,33 +77,9 @@ export function listProjects(): Project[] {
 
 export async function deleteProject(id: string): Promise<void> {
   const db = getDb();
-
-  // Cancel all in-flight tasks and stop sessions for this project's units
-  const units = listUnits(id);
-  for (const unit of units) {
-    await cleanupUnit(unit.id);
-  }
-
-  // Delete all related data (threads → messages, tasks → task_events, units, sessions, shared_history)
-  const threadIds = db.prepare(`SELECT id FROM thread WHERE project_id = ?`).all(id) as Array<{ id: string }>;
-  for (const t of threadIds) {
-    db.prepare(`DELETE FROM message WHERE thread_id = ?`).run(t.id);
-  }
-  db.prepare(`DELETE FROM thread WHERE project_id = ?`).run(id);
-
-  const unitIds = units.map(u => u.id);
-  for (const uid of unitIds) {
-    const taskIds = db.prepare(`SELECT id FROM task WHERE unit_id = ?`).all(uid) as Array<{ id: string }>;
-    for (const t of taskIds) {
-      db.prepare(`DELETE FROM task_event WHERE task_id = ?`).run(t.id);
-      db.prepare(`DELETE FROM permission_req WHERE task_id = ?`).run(t.id);
-    }
-    db.prepare(`DELETE FROM task WHERE unit_id = ?`).run(uid);
-    db.prepare(`DELETE FROM session WHERE unit_id = ?`).run(uid);
-    db.prepare(`DELETE FROM permission_rule WHERE unit_id = ?`).run(uid);
-  }
+  db.prepare(`DELETE FROM hook_event WHERE project_id = ?`).run(id);
+  db.prepare(`DELETE FROM ratchet_candidate WHERE project_id = ?`).run(id);
   db.prepare(`DELETE FROM unit WHERE project_id = ?`).run(id);
-  db.prepare(`DELETE FROM shared_history WHERE project_id = ?`).run(id);
   db.prepare(`DELETE FROM project WHERE id = ?`).run(id);
 }
 
@@ -95,29 +89,9 @@ export async function deleteUnit(unitId: string): Promise<void> {
   db.prepare(`DELETE FROM unit WHERE id = ?`).run(unitId);
 }
 
-/** Cancel running tasks, clear queue, stop sessions for a unit. */
+/** Reset unit status on cleanup. */
 async function cleanupUnit(unitId: string): Promise<void> {
   const db = getDb();
-
-  // Find all non-terminal tasks for this unit
-  const tasks = db.prepare(
-    `SELECT id, session_id FROM task WHERE unit_id = ? AND status IN ('queued','preparing','running','waiting')`,
-  ).all(unitId) as Array<{ id: string; session_id: string | null }>;
-
-  for (const task of tasks) {
-    try { cancelTask(task.id); } catch { /* already terminal */ }
-  }
-
-  // Stop any live sessions for this unit
-  const sessions = db.prepare(
-    `SELECT id FROM session WHERE unit_id = ? AND state = 'live'`,
-  ).all(unitId) as Array<{ id: string }>;
-
-  for (const sess of sessions) {
-    await sessionManager.stop(sess.id);
-  }
-
-  // Reset unit status
   db.prepare(`UPDATE unit SET status = 'idle' WHERE id = ?`).run(unitId);
 }
 
@@ -167,26 +141,3 @@ export function listUnits(projectId: string): Unit[] {
   const db = getDb();
   return db.prepare(`SELECT * FROM unit WHERE project_id = ? ORDER BY created_at ASC`).all(projectId).map(rowToUnit);
 }
-
-export function createRoleAgent(projectId: string, role: string, name?: string): Unit {
-  const db = getDb();
-  const project = getProject(projectId);
-  if (!project) throw new Error(`Project not found: ${projectId}`);
-
-  const id = randomUUID();
-  const agentName = name ?? roleDefaults[role]?.name ?? role;
-
-  db.prepare(
-    `INSERT INTO unit (id, project_id, name, path, kind, role) VALUES (?, ?, ?, ?, 'role', ?)`,
-  ).run(id, projectId, agentName, project.rootPath, role);
-
-  const row = db.prepare(`SELECT * FROM unit WHERE id = ?`).get(id);
-  return rowToUnit(row!);
-}
-
-/** Preset role definitions */
-const roleDefaults: Record<string, { name: string }> = {
-  planner:  { name: '기획' },
-  tester:   { name: '테스터' },
-  reviewer: { name: '리뷰어' },
-};

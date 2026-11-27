@@ -45,13 +45,31 @@ export function loadConfig(): AppConfig {
   }
 
   _config = AppConfigSchema.parse(raw);
+  const portOverride = Number(process.env['AI_OFFICE_PORT']);
+  if (Number.isInteger(portOverride) && portOverride > 0) _config.server.port = portOverride;
 
   // Ensure subdirectories exist
-  for (const sub of ['prompts', 'settings', 'mcp', 'transcripts', 'logs']) {
+  for (const sub of ['hooks', 'backups', 'logs']) {
     fs.mkdirSync(path.join(dataDir, sub), { recursive: true });
   }
 
   return _config;
+}
+
+/** Update claude.* settings in config.yaml, keeping every other key. */
+export function updateClaudeConfig(patch: { terminalModel?: string; oneshotModel?: string }): AppConfig {
+  const configPath = path.join(getDataDir(), 'config.yaml');
+  const raw = fs.existsSync(configPath)
+    ? ((parseYaml(fs.readFileSync(configPath, 'utf-8')) as Record<string, unknown>) ?? {})
+    : {};
+  const claude = { ...((raw['claude'] as Record<string, unknown> | undefined) ?? {}) };
+  if (patch.terminalModel !== undefined) claude['terminalModel'] = patch.terminalModel;
+  if (patch.oneshotModel !== undefined) claude['oneshotModel'] = patch.oneshotModel;
+  raw['claude'] = claude;
+  const next = AppConfigSchema.parse(raw);
+  fs.writeFileSync(configPath, stringifyYaml(raw), 'utf-8');
+  _config = next;
+  return next;
 }
 
 export function resetConfig(): void {

@@ -1,4 +1,4 @@
-// Unit CRUD helpers
+// Unit update helper (read helpers live in project-service)
 import { getDb } from '../db/index.js';
 import type { Unit } from '@ai-office/shared';
 
@@ -13,13 +13,6 @@ function rowToUnit(row: Record<string, unknown>): Unit {
     status: (row['status'] as Unit['status']) ?? 'idle',
     createdAt: row['created_at'] as string,
   };
-}
-
-export function getUnit(id: string): Unit | undefined {
-  const db = getDb();
-  const row = db.prepare(`SELECT * FROM unit WHERE id = ?`).get(id);
-  if (!row) return undefined;
-  return rowToUnit(row);
 }
 
 export function updateUnit(id: string, updates: { name?: string; stack?: string }): Unit | undefined {

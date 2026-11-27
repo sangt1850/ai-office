@@ -13,6 +13,18 @@ function check(name: string, fn: () => string): DoctorCheck {
   }
 }
 
+/** Claude Code versions whose hook/transcript formats were verified (docs/poc.md). */
+export const VERIFIED_CLAUDE = { major: 2, minor: 1, patch: 332 };
+
+export function hookCompat(versionText: string): string {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(versionText);
+  if (!m) return `버전을 읽을 수 없음 (${versionText}) · 주의`;
+  const [maj, min] = [Number(m[1]), Number(m[2])];
+  const verified = `${VERIFIED_CLAUDE.major}.${VERIFIED_CLAUDE.minor}.${VERIFIED_CLAUDE.patch}`;
+  if (maj === VERIFIED_CLAUDE.major && min === VERIFIED_CLAUDE.minor) return `호환 (확인된 버전 ${verified})`;
+  return `확인된 버전(${verified})과 다름: ${m[0]} · 주의`;
+}
+
 export function runDoctor(): DoctorCheck[] {
   const checks: DoctorCheck[] = [];
 
@@ -21,6 +33,13 @@ export function runDoctor(): DoctorCheck[] {
     const bin = process.env['CLAUDE_BIN'] ?? config.claude.bin;
     const version = execSync(`${bin} --version`, { encoding: 'utf-8', timeout: 10000 }).trim();
     return version;
+  }));
+
+  checks.push(check('hook-format', () => {
+    const config = loadConfig();
+    const bin = process.env['CLAUDE_BIN'] ?? config.claude.bin;
+    const raw = execSync(`${bin} --version`, { encoding: 'utf-8', timeout: 10000 }).trim();
+    return hookCompat(raw);
   }));
 
   checks.push(check('git', () => {

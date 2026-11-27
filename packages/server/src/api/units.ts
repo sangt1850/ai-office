@@ -2,9 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import path from 'node:path';
 import fs from 'node:fs';
 import { eventBus } from '../event-bus.js';
-import { getUnit, updateUnit } from '../core/unitService.js';
-import { deleteUnit } from '../core/projectService.js';
-import { generateProfile } from '../core/profileGenerator.js';
+import { getUnit, deleteUnit } from '../core/project-service.js';
+import { updateUnit } from '../core/unit-service.js';
+import { generateAndSaveProfile } from '../core/profile-generator.js';
 
 /** Allowed file names inside .aioffice/ to prevent path traversal */
 const ALLOWED_FILES = new Set(['profile', 'map', 'readme', 'rules', 'notes']);
@@ -75,7 +75,7 @@ export function registerUnitRoutes(app: FastifyInstance): void {
       if (!unit) {
         return reply.code(404).send({ error: 'Unit not found' });
       }
-      const profile = await generateProfile(unit);
+      const profile = await generateAndSaveProfile(unit.path, unit.name);
       eventBus.emit('ws:broadcast', { type: 'unit.updated', unit: { ...unit, profile } });
       return reply.send({ profile });
     } catch (err) {
