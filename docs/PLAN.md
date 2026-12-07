@@ -1,4 +1,6 @@
-# AI Office 진행 계획 (v3: 터미널 관리 + 하네스, v3.1: 운영 관찰 + 원격 접속)
+# AI Office 진행 계획 (v3: 터미널 관리 + 하네스, v3.1: 운영 관찰 + 원격 접속, P12~P13: 테마·실사용 개선)
+
+현재 상태 (2026-12-03): P1~P11 커밋 완료, P12·P13 구현 완료·미커밋. 다음 Phase는 미정("나중에" 목록과 남은 확인 참고).
 
 규칙
 - 위에서부터 순서대로 진행한다. 현재 Phase의 항목만 작업한다.
@@ -17,7 +19,7 @@
 - [x] 터미널 생성 시 사용자 전역에 `office` MCP를 등록하던 잔재 제거, thread API·서비스·호환 shim 파일 삭제 — typecheck/test 통과 (2026-11-26)
 - [x] CLAUDE.md, ARCHITECTURE.md, PLAN.md, UI.md 새 방향으로 재작성, 이전 문서는 `docs/archive/` — 2026-11-26
 - [x] 사용자 전역 `~/.claude.json`에 남은 `office` MCP 항목 제거 — 사용자가 `claude mcp remove -s user office` 실행, "Removed MCP server office from user config" 확인 (2026-11-26)
-- [ ] 현재 작업 트리를 기능별로 커밋
+- [x] 현재 작업 트리를 기능별로 커밋 — P1~P11 작업과 함께 기능별 커밋(8c41728 ~ fe517a8, 2026-11-27)
 
 ---
 
@@ -179,6 +181,54 @@
 - `pnpm build` 결과물을 서버가 한 포트로 제공하는 것 확인
 - 하지 않은 것: `pnpm e2e:live`(실제 haiku로 오류 분석), 실제 Linux(미니 PC)에서의 `/proc`·`ss`·온도 동작 확인
 
+## P12. 화면·터미널 테마 (사용자 요청 2026-12-01, ARCHITECTURE 20)
+
+- [x] 화면 테마: 다크 / 라이트 / 시스템(OS 따라감), 포인트 색 4종(보라·파랑·초록·분홍). Tailwind 색 변수(zinc·violet·red 등)를 `<html>`에서 덮어써 화면 코드 수정 없이 전환(라이트는 색 단계를 뒤집음). 설정 > 화면 테마
+- [x] 터미널 색상: 화면 테마 따라가기 + 프리셋 8종(기본 다크·라이트, Dracula, Tokyo Night, One Dark, Solarized Dark·Light, Monokai). 열려 있는 터미널에 즉시 반영, 미리보기 포함. 설정 > 터미널 모양
+- [x] 브라우저 localStorage에만 저장(서버·DB 변경 없음). 첫 렌더 전에 적용해 깜빡임 없음
+
+확인 (2026-12-01): Playwright E2E `p12-theme` 3개(모드·포인트·터미널 프리셋 전환과 새로고침 유지, 열린 터미널 즉시 반영, 시스템 모드가 OS 설정 변경을 따라감, 라이트 모드 주요 화면 스크린샷 확인).
+
+## P13. 실사용 개선 (2026-12-01~03, 실사용 중 요청)
+
+- [x] 사이드바 재구성: 운영·하네스를 그룹 메뉴 하나 + 탭 화면으로(`web/src/lib/nav.ts`), 탭·메뉴 배지, 그룹별 마지막 탭 기억 (UI 2절)
+- [x] 프로젝트 화면 "서버" 탭: 개발 서버 화면을 그 프로젝트로 한정 (ARCHITECTURE 16)
+- [x] 외부 실행 서버 감지: 프로필 포트가 앱 밖 프로세스(IntelliJ 등)에 열려 있으면 `external` 상태, PID·프로세스 이름 표시, 시작·중지 숨김
+- [x] 포트 추정 강화: Spring `config/`·bootstrap·`${PORT:n}`·CRLF, `vite.config.*`의 `server.port`, `.env*`의 `PORT=`, 추천에 포트 출처 표시
+- [x] 터미널 탭 우클릭 메뉴 + 다른 계정으로 이어서 하기(`POST /api/terminals/:ptyId/switch-account`, transcript를 덮어쓰지 않고 복사, 같은 세션 재개, 탭 이름 유지) (ARCHITECTURE 4.1)
+- [x] 세션 재개 목록 제목(transcript `ai-title`/`custom-title`, 없으면 첫 프롬프트에서)
+- [x] pty env 정리(`platform.ptyEnv()`): `NO_COLOR`·`FORCE_COLOR`·`TERM_PROGRAM*` 제거, `TERM=xterm-256color`·`COLORTERM=truecolor`
+- [x] 백그라운드 실행 스크립트 `pnpm dev:bg`/`dev:stop`(`scripts/dev-bg.js`, pid 파일, `logs/dev-*.log`), Windows 바로가기 생성(`scripts/make-shortcut.ps1`, `dev-bg.vbs`)
+- [x] 문서 정리(2026-12-03): CLAUDE.md·ARCHITECTURE·UI·PLAN·feedback을 현재 구현에 맞춤(에이전트 잔재 제거, 테마 범위 수정, 테이블·API·WS 표 갱신)
+- [ ] 커밋 (사용자가 결정)
+
+- [x] 버그 수정(2026-12-03, 문서 정리 중 E2E로 발견): 같은 포트를 앱이 띄운 다른 프로필이 쓰고 있으면 `external`로 잘못 표시되어 충돌 대화상자가 안 뜨던 문제 → 앱 프로필이 쓰는 포트는 `external`에서 제외. 프로세스 스냅샷(Windows 15초 캐시, 조회에 약 1초)이 막 시작한 개발 서버보다 먼저 찍혀 포트 소속이 "알 수 없음"이 되던 경쟁 → 포트 목록·충돌 검사에서 포트 PID가 스냅샷에 없으면 한 번 다시 읽고, `statusesWithExternal`은 외부 포트가 있을 때만 프로세스 목록을 읽음
+
+확인 (2026-12-03): `pnpm typecheck`, `pnpm lint` 통과. `pnpm e2e` Playwright 39개 전부 통과(4110/5190, P13 수정 후. 수정 전에는 `p9-devservers` 2개 실패). vitest 299개 중 297개 통과: 실패 2개(헬스체크 "느림" 판정, test-gate 5초 타임아웃)는 전체 실행 부하에서만 나는 타이밍 문제로, 해당 파일 단독 실행 시 46개 모두 통과. 실행기록 주간 합계 테스트 2개는 날짜 의존(fixture mtime)으로 실패해 테스트를 고쳐 통과. 새 vitest: `transcript.test.ts`(제목 우선순위·큰 파일 꼬리 읽기·첫 프롬프트 제목), `session-service.test.ts`(transcript 복사·덮어쓰지 않음·원본 없음), `platform/env.test.ts`(pty env), `devserver.test.ts`(외부 실행·CRLF yml·vite·.env 포트). `dev:bg`와 계정 전환은 실제 앱에서 수동 확인 기록 없음.
+
+## P14. 프로젝트 Git 탭 (사용자 요청 2026-12-04, IntelliJ Git 기능처럼)
+
+- [x] 서버 `core/ops/git-ops.ts` + `/api/ops/git/{changes,file,log,commit,pull,push,fetch}`: 변경 목록, 변경 전/후 내용, 커밋 로그, 커밋 상세·파일별 diff, 선택 파일만 커밋(+선택적 push), pull, push(upstream 없으면 428 `no-upstream`으로 먼저 확인), fetch
+- [x] 웹 `components/git/GitPanel.tsx`(프로젝트 화면 "Git" 탭): 변경 탭(체크박스·전/후 diff·커밋 메시지·커밋·커밋 후 푸시·풀·푸시), 로그 탭(레인 그래프·커밋 상세·파일별 diff), fetch 버튼, 새 브랜치 푸시 확인창
+- [x] `lib/diff.ts`: 공통 머리·꼬리를 먼저 맞춰 큰 소스 파일도 빠르게 diff
+- [x] 버그 수정: 터미널 탭을 닫으면 사라졌다 다시 나타났다 사라지던 문제(닫은 터미널의 늦은 `terminal.status`가 탭을 되살림 → `closedRef`로 무시)
+- [x] 래칫 정정 발화 신호에서 "아니/아냐/그게 아니" 시작 문장 제외(일반 문장이 제안으로 쏟아짐)
+
+### P14-2. IntelliJ 수준 Git 상세 (사용자 요청 2026-12-04)
+
+- [x] 브랜치 팝업(`BranchPopup`): 로컬·원격 목록, 검색, ↑↓·추적 대상 표시, 체크아웃(원격 브랜치는 추적 브랜치 생성), 새 브랜치, 이름 변경, 삭제(안 합쳐졌으면 강제 삭제 확인), 원격 브랜치 삭제, 추적 대상 변경·해제. 변경 파일 때문에 막히면 이유를 그대로 표시(자동 stash 없음)
+- [x] 푸시 대화상자(`PushDialog`): `현재 브랜치 → 원격/브랜치` 선택, 나갈 커밋 목록→커밋별 파일→전/후 diff, 원격에 없는 브랜치 표시, 추적 대상으로 설정 체크, 원격이 앞서면 거부 안내, 강제 푸시는 `--force-with-lease`만 + 확인창, 원격이 없으면 주소 추가
+- [x] 풀 대화상자(`PullDialog`): 받을 원격/브랜치 선택, merge·rebase·ff-only, 들어올 커밋 미리보기, 갈라짐·변경 있음 경고, 충돌 시 배너(`operation`)와 변경 탭에서 해결(내 쪽/받은 쪽/직접 고침→해결됨), merge는 변경 탭에서 커밋(MERGE_MSG 미리 채움)·rebase 계속·취소(abort)
+- [x] 로그 탭: 브랜치·메시지·작성자 필터, HEAD·로컬·원격·태그 배지 색 구분
+- [x] 여러 저장소: 프로젝트 루트·아래 2단계 폴더·git 단위를 각각 저장소로 인식(루트와 be/fe/mobile 병용 가능, 루트의 변경 목록에서 중첩 저장소 폴더는 제외), 저장소 칩(브랜치·변경·↑↓·진행 중 작업), 전체 fetch, 마지막 선택 기억, 저장소가 없으면/추가로 `git init`(루트 또는 하위 폴더 여러 개 선택)
+- [x] Git 계정(`AccountsDialog`, 마이그레이션 017 `git_account`): 계정 이름·커밋 작성자·호스트·로그인 계정·토큰·ssh 키. 선택한 저장소에 적용하면 그 저장소의 `--local` git config만 씀(`user.name/email`, `credential.https://호스트.username`, `core.sshCommand`), 지우기, 연결 테스트(`ls-remote`). 토큰은 `git credential approve`로 자격 증명 저장소에 넘기고 앱 DB에는 저장하지 않음(삭제 시 선택해서 `reject`)
+- 구조 결정: 계정은 전역 목록(DB), "어느 저장소가 어느 계정인가"는 저장소 자신의 git config가 기준(앱이 따로 매핑을 저장하지 않음 → 터미널에서 바꿔도 어긋나지 않음)
+
+확인 (2026-12-04): Playwright E2E `p14-git-tab` 2개 + `p14-git-branch` 5개(원격 브랜치 체크아웃·변경 때문에 막힘 메시지·새 브랜치·이름 변경·삭제 / 푸시 대상 변경·새 원격 브랜치·거부→강제 푸시 / 갈라진 pull→ff-only 막힘·merge 충돌→abort·내 쪽 해결→merge 커밋 / 루트+be+fe 저장소 칩·중첩 폴더 제외·mobile `git init`·계정 적용·지우기 / 저장소 없는 프로젝트에서 만들기), `p10-probes-git` 통과, `p1-terminals` 닫기 후 3초간 탭 유지. vitest `git-ops.test.ts`, `git-branch.test.ts`(track·ref 검증·log 파싱·임시 credential store로 토큰 저장/삭제). 4110/5190 격리 포트.
+남은 확인: 실제 원격(GitHub·사내 GitLab)에서 토큰·ssh 로그인과 Git Credential Manager 연동(테스트는 로컬 bare 원격과 `credential.helper=store`만 사용), 충돌 파일 3-way 편집기(없음, 마커는 외부 편집기에서 지움), stash·변경 되돌리기(reset/revert)·cherry-pick·태그는 아직 없음.
+
 ## 나중에
 
-분할 화면, 커맨드 팔레트, pm2/부팅 자동 시작, 다크/라이트 테마 전환, PWA 푸시, 설정 내보내기/가져오기, 연결된 인스턴스(여러 기계를 한 대시보드에서).
+분할 화면, 커맨드 팔레트, pm2/부팅 자동 시작(`dev:bg`와 역할 정리, Linux는 `docs/deploy-linux.md`의 systemd), PWA 푸시, 설정 내보내기/가져오기, 연결된 인스턴스(여러 기계를 한 대시보드에서).
+
+남은 확인: vitest 타이밍 테스트 2개(헬스체크 느림 판정, test-gate)가 전체 실행 부하에서 간헐 실패 — 기준 시간 완화 검토, 실제 Linux 미니 PC 배포(`/proc`·`ss`·온도·프로세스 그룹 종료·원격 로그인), `pnpm e2e:live`(오류 분석), macOS, node-pty 정식 1.2.0 재확인. 변경 확인 다이얼로그의 적용 시점 문구는 CLAUDE.md / 그 밖으로만 나뉘어 있고 근거가 문서 확인뿐이라, 항목별(권한·훅·env·model·스킬·명령·MCP·하위 폴더 CLAUDE.md) 실측 후 문구를 세분할지 결정(ARCHITECTURE 5.4).

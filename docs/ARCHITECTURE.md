@@ -1,8 +1,10 @@
 # AI Office 아키텍처 (기준 문서)
 
-버전: v3.1 (2026-11-27, 운영 관찰·원격 접속 추가) / v3.0 (2026-11-26) | 멀티 에이전트 오케스트레이터 설계(v2, `docs/archive/`)를 대체한다.
+버전: v3.2 (2026-12-03, 테마·실사용 개선 반영, 문서 정리) / v3.1 (2026-11-27, 운영 관찰·원격 접속 추가) / v3.0 (2026-11-26) | 멀티 에이전트 오케스트레이터 설계(v2, `docs/archive/`)를 대체한다.
 
-표시 규칙: **[확인]** = 현재 설치된 Claude Code 버전에서 실제 동작을 확인한 뒤 확정한다. 결과는 `docs/poc.md`에 추가하고, 다르면 이 문서를 고친다.
+표시 규칙: **[확인]** = 현재 설치된 Claude Code 버전에서 실제 동작을 확인한 뒤 확정한다. 결과는 `docs/poc.md`에 추가하고, 다르면 이 문서를 고친다. 이 문서의 [확인] 항목은 모두 Claude Code 2.1.332에서 확인을 마쳤다(`docs/poc.md` "v3 확인" 이후). Claude Code를 올리면 `pnpm test:live`로 다시 녹화해 비교한다.
+
+진행 상황과 검증 내역은 `docs/PLAN.md`, 화면 설계는 `docs/UI.md`를 본다.
 
 ---
 
@@ -14,7 +16,7 @@
 
 첫째, 터미널이 여러 개면 **어느 프로젝트가 나를 기다리는지** 알기 어렵다. 권한 요청이나 완료를 놓치고 한참 뒤에 발견한다.
 
-둘째, 프로젝트마다 **하네스**(CLAUDE.md, 서브에이전트, 스킬, 훅, 권한 설정)가 제각각이고, 에이전트가 같은 실수를 반복해도 그걸 규칙으로 바꾸는 과정이 수작업이다.
+둘째, 프로젝트마다 **하네스**(CLAUDE.md, 스킬·명령, 훅, 권한 설정)가 제각각이고, 에이전트가 같은 실수를 반복해도 그걸 규칙으로 바꾸는 과정이 수작업이다.
 
 셋째, 앱을 로컬 PC와 집 미니 PC(Linux 홈 서버)에서 함께 쓰려는데 **PC 전체 상황**(CPU·RAM·디스크 과부하, 떠 있는 개발 서버와 포트, 서버 생존, git 상태)과 **프로젝트 오류**(에러 로그, SQL 오류)를 한 화면에서 보기 어렵다. 로그는 프로젝트마다 흩어진 파일이라 같은 오류가 몇 번, 언제부터 나는지 알기 어렵다. 이것은 14~19절의 운영 관찰과 원격 접속으로 다룬다(v3.1).
 
@@ -31,7 +33,9 @@ v2는 앱이 오케스트레이터를 두고 repo별 에이전트에 일을 나�
 
 ### 1.4 범위 밖
 
-오케스트레이션, 작업 큐, 자동 커밋·PR, Slack·웹훅, 테마·사무실 시각화, Codex/Gemini, 다중 사용자 계정, 원격 DB, 앱이 프로젝트 소스·로그를 수정·삭제하는 기능, APM(요청 추적 에이전트).
+오케스트레이션, 작업 큐, 자동 커밋·PR, Slack·웹훅, 사무실 시각화, Codex/Gemini, 다중 사용자 계정, 원격 DB, 앱이 프로젝트 소스·로그를 수정·삭제하는 기능, APM(요청 추적 에이전트), 직접 만든 서브에이전트(`.claude/agents`) 관리(2026-11-26 삭제).
+
+처음엔 테마도 범위 밖이었지만 사용자 요청으로 P12에서 화면·터미널 테마를 넣었다(20절). 서버·DB를 건드리지 않는 브라우저 설정으로만 둔다.
 
 ---
 
@@ -39,25 +43,30 @@ v2는 앱이 오케스트레이터를 두고 repo별 에이전트에 일을 나�
 
 | 개념 | 정의 |
 |---|---|
-| Project | 루트 경로 1개. 터미널, 하네스, 실행 기록의 단위 |
-| Unit | 프로젝트 안의 하위 앱(git repo, 모노레포 패키지). Bootstrap이 하위 앱별 서브에이전트를 만들 때 쓴다. 더 이상 "에이전트 1개"를 뜻하지 않는다 |
+| Project | 루트 경로 1개. 터미널, 하네스, 실행 기록, 운영 관찰의 단위 |
+| Unit | 프로젝트 안의 하위 앱(git repo, 모노레포 패키지)과 스택. Bootstrap의 명령 수집, 실행 프로필 추천, Git 현황의 하위 저장소에 쓴다 |
 | Terminal | node-pty로 띄운 `claude` CLI 프로세스 1개(xterm.js로 표시). 프로젝트당 여러 개 가능 |
-| Session | Claude Code 세션. ID는 Claude Code가 발급하고 훅 보고로 앱이 알게 된다 |
-| Harness | 프로젝트에 적용되는 Claude Code 설정 전체: CLAUDE.md, `.claude/skills/`·`.claude/commands/`, `settings*.json`(권한, 훅), MCP 서버 |
+| Session | Claude Code 세션. ID는 Claude Code가 발급하고 훅 보고로 앱이 알게 된다. 기록은 transcript 파일 |
+| Harness | 프로젝트에 적용되는 Claude Code 설정 전체: CLAUDE.md, `.claude/skills/`·`.claude/commands/`, `settings*.json`(권한, 훅, env, 모델), MCP 서버(읽기만) |
 | Hook Library | 앱이 제공하는 미리 만든 훅 묶음. 프로젝트별로 켜고 끈다 |
 | Ratchet | 실수 감지 → 분류 → 규칙/훅/테스트 초안 → 승인 → 적용의 흐름. 하네스가 한 방향으로만 좋아지게 한다 |
-| Account | Claude 로그인 또는 API 키. 프로젝트나 터미널마다 고를 수 있다 (구현됨) |
+| Account | Claude 로그인 또는 API 키. 프로젝트나 터미널마다 고를 수 있고, 실행 중인 세션을 다른 계정으로 이어갈 수 있다 |
+| Run Profile | 프로젝트의 개발 서버 실행 방법(cwd, 명령, env, 포트). 운영 > 개발 서버와 프로젝트 > 서버 탭에서 쓴다 |
+| Probe | 헬스체크 대상 URL 1개 |
+| Issue | 로그·서버 출력에서 같은 오류를 지문으로 묶은 단위(Sentry 방식) |
 
 ---
 
 ## 3. 시스템 구성
 
 ```
-Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000)
+Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000 / 원격 허용 시 0.0.0.0)
+  빌드 후에는 서버가 web/dist도 제공      ├ Auth (onRequest)  허용 IP·로그인 세션·WS Origin   (P7)
                                      ├ EventBus ─► WS 브로드캐스트
                                      ├ ProjectService   등록, unit 스캔
                                      ├ AccountService   계정, 로그인 pty
-                                     ├ TerminalService  node-pty로 claude CLI 실행
+                                     ├ TerminalService  node-pty로 claude CLI 실행, 계정 전환
+                                     ├ SessionService   transcript 세션 목록·제목    (P1)
                                      ├ HookReceiver     POST /api/hooks/:event  (P1)
                                      ├ StatusService    세션 상태 머신, 알림     (P1)
                                      ├ HarnessService   읽기·병합 보기·검증·쓰기 (P2)
@@ -65,12 +74,17 @@ Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000)
                                      ├ HookLibrary      훅 설치·토글            (P3)
                                      ├ TranscriptReader 실행 기록·통계          (P4)
                                      ├ Ratchet          감지·분류·초안·이력     (P5)
-                                     └ SQLite
-                                            │ node-pty
+                                     ├ Health/Library   점검, 내 라이브러리      (P6)
+                                     ├ ops/metrics·disk-usage                   (P8)
+                                     ├ ops/devserver·ports                      (P9)
+                                     ├ ops/probes·git-status                    (P10)
+                                     ├ ops/issues (tailer·parse·mask·store·assist) (P11)
+                                     └ SQLite (dataDir/db.sqlite)
+                                            │ node-pty / spawnProcess
                        ┌────────────────────┼────────────────────┐
-                 claude (smbtax)      claude (crm)         claude (church)
-                       │ 훅 (node 스크립트) → HTTP POST → HookReceiver
-                       └ transcript: ~/.claude/projects/<인코딩된 cwd>/<sessionId>.jsonl [확인]
+                 claude (smbtax)      claude (crm)         개발 서버 (mvnw, pnpm dev …)
+                       │ 훅 (node 스크립트) → HTTP POST → HookReceiver      │ 출력 → 오류 파서
+                       └ transcript: ~/.claude/projects/<인코딩된 cwd>/<sessionId>.jsonl
 ```
 
 ---
@@ -81,9 +95,11 @@ Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000)
 
 - `platform.spawnClaudePty(args, { cwd: project.rootPath, cols, rows, env })`로 실행한다. env에는 계정 정보(API 키 또는 `CLAUDE_CONFIG_DIR`)와 앱 식별자를 넣는다.
   - `AIOFFICE_PROJECT_ID`, `AIOFFICE_TERMINAL_ID`, `AIOFFICE_URL`(예: `http://127.0.0.1:4000`). 훅 스크립트가 이 값으로 보고 대상을 안다. 앱 밖에서 띄운 `claude`는 이 env가 없으므로 훅이 조용히 아무것도 하지 않는다.
-- 모델 등 인자는 config 기본값을 쓰고, 터미널 생성 시 바꿀 수 있다. 하드코딩하지 않는다(현재 `--model sonnet` 하드코딩은 P1에서 config로 옮긴다).
-- 세션 재개: transcript 목록에서 고른 세션 ID로 `claude --resume <id>`. `--continue` 금지.
-- 출력은 WS `pty.output`으로 보내고, 입력·리사이즈는 WS `pty.input`/`pty.resize`로 받는다(구현됨).
+  - pty env는 `platform.ptyEnv()`로 만든다. `childEnv()`처럼 `CLAUDECODE`/`CLAUDE_CODE_*` 표식을 지우고(앱 서버를 Claude Code 안에서 띄웠을 때 transcript 저장이 꺼지는 문제), 서버를 띄운 셸의 `NO_COLOR`·`FORCE_COLOR`·`TERM_PROGRAM*`도 지운 뒤 `TERM=xterm-256color`, `COLORTERM=truecolor`를 넣는다.
+- 모델 인자는 설정(터미널 기본 모델: Claude Code 기본값/sonnet/opus/haiku)을 쓴다. 하드코딩하지 않는다.
+- 세션 재개: transcript 목록에서 고른 세션 ID로 `claude --resume <id>`. `--continue` 금지. 목록에는 제목(transcript의 `ai-title`/`custom-title`, 없으면 첫 프롬프트에서 만든 짧은 제목), 첫 메시지, 시간, 크기를 보여준다.
+- 계정 전환 이어하기: 터미널 탭 메뉴에서 다른 계정을 고르면 `POST /api/terminals/:ptyId/switch-account`가 (1) 훅 보고로 받은 세션 ID를 확인하고(첫 메시지 전이면 거절), (2) 대상 계정의 config dir에 transcript가 없으면 복사하고(덮어쓰지 않음, 서브에이전트 기록 폴더도 함께), (3) 기존 pty를 종료한 뒤 (4) 같은 탭 이름으로 `--resume <id>`를 대상 계정으로 연다. 로그인 계정이 `projects/`를 링크로 공유하면 복사하지 않는다.
+- 출력은 WS `pty.output`으로 보내고, 입력·리사이즈는 WS `pty.input`/`pty.resize`로 받는다. 화면이 터미널을 붙일 때(`pty.attach`) 서버가 최근 출력을 `pty.replay`로 다시 보내고, 떼면(`pty.detach`) 출력 전송을 멈춘다.
 - 서버 재시작 시 pty는 사라진다. 재시작 후에는 "이전 세션 재개" 목록을 보여준다(pty 영속화는 하지 않는다).
 
 ### 4.2 상태 보고 훅
@@ -116,21 +132,22 @@ Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000)
 | 구성요소 | 위치 |
 |---|---|
 | 메모리 | 사용자 `~/.claude/CLAUDE.md`, 프로젝트 `CLAUDE.md`, `CLAUDE.local.md`, 하위 폴더 `CLAUDE.md`, `@import` 참조 |
-| 서브에이전트 | `.claude/agents/*.md` — 앱에서 관리하지 않음 (2026-11-26 삭제: 직접 만든 서브에이전트는 앱에서 관리하지 않는다. 기본 제공 에이전트 사용 기록은 실행기록에 그대로 보인다) |
 | 스킬 | `~/.claude/skills/`, `.claude/skills/*/SKILL.md` |
 | 명령(스킬의 예전 형식) | `~/.claude/commands/*.md`, `.claude/commands/*.md`(하위 폴더 1단계) — 스킬 화면에서 함께 보고 편집. frontmatter는 선택 |
 | 설정 | 사용자 `~/.claude/settings.json`, 프로젝트 `.claude/settings.json`, 로컬 `.claude/settings.local.json` (권한, 훅, env, 모델) |
 | MCP | `.mcp.json`, 사용자 `~/.claude.json`의 MCP 항목 (읽기만) |
 
+`.claude/agents/*.md`(직접 만든 서브에이전트)는 하네스 파일로 다루지 않는다(2026-11-26 사용자 결정으로 삭제, 쓰기 요청은 400). 서브에이전트 사용 기록은 실행기록에서 그대로 보인다.
+
 사용자 경로는 계정의 `CLAUDE_CONFIG_DIR`가 있으면 그것을 기준으로 한다. 따라서 **전역 하네스는 계정마다 따로 있다.** "내 하네스" 화면은 계정을 골라서 보고, 프로젝트 화면의 전역 층은 그 프로젝트가 실행되는 계정의 것을 보여준다. 계정이 다른 프로젝트 사이의 전역 승격은 계정별로 따로 제안한다.
 
 ### 5.2 최종 설정 보기
 
-사용자 → 프로젝트 → 로컬 순으로 합친 결과를 보여주고, 각 값 옆에 출처 파일을 표시한다. 권한 규칙은 deny가 allow보다 우선한다는 점을 반영해 "이 명령이 왜 막히는지"를 규칙 단위로 보여준다. 병합 규칙(배열 병합 여부, 우선순위)은 [확인] 후 확정한다.
+사용자 → 프로젝트 → 로컬 순으로 합친 결과를 보여주고, 각 값 옆에 출처 파일을 표시한다. 권한 규칙은 deny가 allow보다 우선한다는 점을 반영해 "이 명령이 왜 막히는지"를 규칙 단위로 보여준다(설정·권한 화면의 명령 검사). 병합 규칙(우선순위 managed > CLI > local > project > user, `permissions.*` 목록은 파일 사이에서 합쳐지고 판정은 deny → ask → allow)은 `docs/poc.md` P2 확인에 기록했다.
 
 ### 5.3 검증
 
-settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여부, CLAUDE.md 줄 수와 대략적 토큰 수(경고 기준 200줄), CLAUDE.md에 적힌 명령(`pnpm test` 등)이 package.json/gradle에 실제로 있는지, agents/skills frontmatter 필수 필드.
+settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여부, CLAUDE.md 줄 수와 대략적 토큰 수(경고 기준 200줄), CLAUDE.md에 적힌 명령(`pnpm test` 등)이 package.json/gradle에 실제로 있는지, skills frontmatter 필수 필드.
 
 ### 5.4 쓰기 규칙
 
@@ -141,8 +158,8 @@ settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여�
 3. 쓰기 전 내용을 `<dataDir>/backups/<projectId>/`에 보관하고 `harness_change` 테이블에 (파일, 이유, 출처: 수동/bootstrap/ratchet, 전후 해시)를 기록한다.
 4. JSON 설정은 문자열 치환이 아니라 파싱 → 병합 → 직렬화로 고친다. 사용자가 추가한 키를 지우지 않는다.
 
-5. 적용 시점: 훅·설정·메모리는 Claude Code가 세션 시작 때 읽는 것으로 보고 설계한다 [확인]. 변경 확인 다이얼로그에 "새로 여는 터미널부터 적용, 실행 중인 터미널 N개는 그대로"와 "적용 후 새 터미널 열기"를 보여준다. 실행 중 세션에도 반영되는 항목이 확인되면 그 항목만 문구를 바꾼다.
-6. 팀 파일(CLAUDE.md, `.claude/settings.json`, `.claude/agents`, `.claude/skills`)을 바꿀 때는 다이얼로그에 "커밋 대상 파일, git 변경으로 잡힘" 경고를 표시한다. 앱은 커밋하지 않는다.
+5. 적용 시점: 변경 확인 다이얼로그의 "적용" 줄. 하네스 편집기·제안함·라이브러리·Bootstrap(`useApply`)은 `applyNoteFor`로 파일 종류에 따라 나눈다: CLAUDE.md·CLAUDE.local.md가 있으면 "새로 여는 터미널부터, 실행 중인 터미널 N개는 다시 열어야 반영", 그 밖(settings·스킬·명령)은 "실행 중인 세션에도 바로 반영(Claude Code가 파일 변경을 감지)". 하네스 점검의 전역 승격은 CLAUDE.md 전용 문구. 변경 이력 되돌리기·등록·상태 보고 훅 배너는 기본 문구("새로 여는 터미널부터")를 쓴다. 근거는 공식 문서 확인(`docs/poc.md` P2 확인)이고 항목별 실측은 아직이다. settings 안에서도 env·model처럼 세션 시작 때만 읽을 가능성이 있는 키가 있어 "settings 전체 즉시 반영"은 넓은 표현이다(PLAN "남은 확인").
+6. 팀 파일(CLAUDE.md, `.claude/settings.json`, `.claude/skills`, `.claude/commands`)을 바꿀 때는 다이얼로그에 "커밋 대상 파일, git 변경으로 잡힘" 경고를 표시한다. 앱은 커밋하지 않는다.
 
 **원본은 파일, DB는 메타데이터.** Claude Code는 파일만 읽는다. 최종 설정 화면은 여러 파일을 합쳐 보여주는 읽기 화면이고, 훅 토글·권한 추가도 결국 해당 settings 파일을 고친다. 로컬 DB에는 변경 이력, 백업 위치, 훅 발동 기록, 제안과 대화, 거절 기록만 둔다. DB를 지워도 하네스는 그대로 동작하고, 앱 밖의 `claude`에도 똑같이 적용된다.
 
@@ -152,7 +169,7 @@ settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여�
 |---|---|---|
 | 설정 | `.claude/settings.local.json` | `.claude/settings.json` |
 | 메모리 | `CLAUDE.local.md` | `CLAUDE.md` |
-| 에이전트·스킬 | 사용자 전역에 프로젝트 접두어로 두거나, `.claude/`에 두고 `.git/info/exclude`에 추가 | `.claude/agents`, `.claude/skills` (커밋 대상) |
+| 스킬·명령 | 사용자 전역에 프로젝트 접두어로 두거나, `.claude/`에 두고 `.git/info/exclude`에 추가 | `.claude/skills`, `.claude/commands` (커밋 대상) |
 
 기본값은 등록할 때 추천한다: git 최근 커밋 작성자가 2명 이상이거나 remote가 있는 공유 repo면 개인, 작성자가 본인뿐이면 팀을 추천한다(사용자가 최종 선택, 나중에 하네스 개요에서 변경). 상태 보고 훅은 모드와 상관없이 항상 개인 모드로 설치한다. `settings.local.json`과 `CLAUDE.local.md`가 gitignore되어 있는지 확인하고, 아니면 `.git/info/exclude`에 추가한다.
 
@@ -160,8 +177,7 @@ settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여�
 
 - 기본은 폼, 원문 탭을 항상 제공한다. 폼은 파일을 파싱한 모델을 고치고 다시 직렬화하며, 폼이 모르는 키·frontmatter 필드·본문은 그대로 보존한다.
 - settings: 권한 규칙 표(allow/ask/deny, 출처 파일, 새 규칙의 저장 파일 선택), 모델·env 폼. 훅은 훅 라이브러리 화면에서 다룬다.
-- ~~agents~~ (2026-11-26 삭제: 직접 만든 서브에이전트는 앱에서 관리하지 않는다. 기본 제공 에이전트 사용 기록은 실행기록에 그대로 보인다)
-- skills (`.claude/skills/<name>/SKILL.md`): frontmatter(name, description) 폼 + 본문 + 첨부 파일 목록. [확인]
+- skills (`.claude/skills/<name>/SKILL.md`): frontmatter(name, description) 폼 + 본문 + 첨부 파일 목록. 명령(`.claude/commands/*.md`)도 같은 화면에서 다루고, frontmatter가 없는 명령은 본문만 고쳐도 머리말을 붙이지 않는다.
 - CLAUDE.md: 자유 문서라 폼으로 강제하지 않는다. 텍스트 편집기(줄 번호·경고 표시, 미리보기) + 제목 기준 개요 + "규칙 한 줄 추가"(섹션 선택 → 해당 섹션 끝에 `- ` 줄 삽입) + 줄 단위 검증 표시.
 - 모든 편집기에서 "Claude에게 수정 요청"(9.4 대화형 수정)을 쓸 수 있다.
 
@@ -170,14 +186,14 @@ settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여�
 ## 6. Bootstrap (P3)
 
 1. 스캔: 기존 unit-scanner로 하위 앱과 스택(Spring Boot, React, Vue, Flutter, Node 모노레포)을 판별한다. 빌드·테스트 명령(gradle task, package.json scripts)을 수집한다.
-2. 초안 생성: 규칙 기반 템플릿 + haiku oneshot 보정.
+2. 초안 생성: 규칙 기반 템플릿 + (선택) haiku oneshot으로 다듬기.
    - CLAUDE.md 60줄 이내: 프로젝트 한 줄 설명, 구조, 명령, 규칙 자리
-   - ~~하위 앱별 서브에이전트~~ (삭제됨) (`.claude/agents/<unit>.md`, 담당 경로와 명령 명시)
    - 기본 deny: `.env*`, 키 파일, `node_modules`, `build`/`dist`, `git push`
+   - 하위 앱별 서브에이전트는 만들지 않는다(에이전트 기능 삭제, 2026-11-26).
 3. 기존 하네스가 있으면 덮어쓰지 않고 빠진 것만 제안한다.
 4. 전체를 파일별 diff로 보여주고 파일 단위로 승인한다.
 
-기존 role agent(planner/tester/reviewer, migration 002/004)는 이 단계에서 `.claude/agents/` 템플릿으로 대체하고, unit 테이블의 role 행은 새 마이그레이션으로 정리한다.
+v2의 role agent(planner/tester/reviewer, migration 002/004)와 unit의 role 행은 `007_drop_role_units.sql`로 정리했다.
 
 ---
 
@@ -217,7 +233,7 @@ settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여�
 
 | 유형 | 처방 |
 |---|---|
-| 몰라서 틀림 | CLAUDE.md 한 줄 (또는 해당 서브에이전트 본문) |
+| 몰라서 틀림 | CLAUDE.md 한 줄 |
 | 알면서 어김 | 훅 (라이브러리 훅 켜기 또는 새 훅 초안) |
 | 틀린 걸 몰랐음 | 테스트나 auto-check 추가 |
 | 볼 수 없었음 | 도구·로그 경로 안내, MCP 제안 |
@@ -241,7 +257,9 @@ settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여�
 ### 9.5 구현 메모 (P5)
 
 - 신호: 같은 도구 오류 2회 이상(`repeat-error`), 같은 명령 거부 2회 이상(`repeat-denial`), 정정 발화(`correction`, "아니/그거 말고/하지 마/no, …"), Stop 차단(`gate`), 라이브러리 가드 차단 2회 이상(`guard`). 최근 7일, 지문(fingerprint) 단위로 묶는다.
-- 처방(action): `rule`(규칙 한 줄을 "## 규칙" 섹션 끝에 끼워 넣음), `hook`(라이브러리 훅 켜기), `delete`(파일 삭제), `edit`(대화로 자유 수정). 초안은 볼 때마다 현재 파일 기준으로 다시 만든다(대화로 고친 초안은 보존).
+- 처방(action): `rule`(규칙 한 줄을 "## 규칙" 섹션 끝에 끼워 넣음), `hook`(라이브러리 훅 켜기), `unhook`(실패하는 훅 등록 삭제), `delete`(파일 삭제), `edit`(대화로 자유 수정). 초안은 볼 때마다 현재 파일 기준으로 다시 만든다(대화로 고친 초안은 보존).
+- 훅 실행 실패 신호: transcript의 `hook_non_blocking_error`와 `stop_hook_summary.failedHookErrorIndexes`에서 2회 이상 실패한 훅을 `unhook` 제안으로 만든다. 스크립트 파일이 없으면 그 스크립트의 모든 등록을 한 제안으로 묶고, 전역 훅은 프로젝트마다 중복 제안하지 않으며, 설정 파일에 없는 훅(플러그인 등)은 제안하지 않는다.
+- 분석 시점: 응답이 끝날 때(Stop) 15초 뒤 백그라운드, 서버 시작 시 1회, 제안함의 "재분석" 버튼.
 - 거절·적용한 지문은 다시 제안하지 않는다. 프로젝트 삭제 시 함께 지운다.
 
 ## 10. 점검과 공유 (P6)
@@ -260,23 +278,48 @@ Windows `%APPDATA%/ai-office`, macOS·Linux `~/.ai-office`(`AI_OFFICE_DATA_DIR`�
 
 ### 11.2 테이블
 
-유지: `project`, `unit`, `account`.
-추가 예정: `hook_event`(P1: id, project_id, terminal_id, session_id, event, payload_json, at), `harness_change`(P2: 파일, 이유, 출처, 전후 해시, 백업 경로), `ratchet_candidate`(P5: 신호, 유형, 위치, 초안, 상태, 거절 이유), `proposal_message`(P2/P5: 후보 또는 편집 세션 id, role, text, 초안 버전, at).
-폐기: `thread`, `message`, `session`, `task`, `task_event`, `permission_rule`, `permission_req`, `shared_history`, `usage`, `rate_limit`. 기존 마이그레이션은 고치지 않고, P1에서 `NNN_drop_orchestrator_tables.sql`로 삭제한다. `project-service.deleteProject`의 관련 DELETE도 함께 정리한다.
+마이그레이션은 `packages/server/src/db/migrations/001~015`. 기존 파일은 고치지 않는다.
+
+| 테이블 | 마이그레이션 | 용도 |
+|---|---|---|
+| `project`, `unit`, `account` | 001, 003, 004 | 프로젝트, 하위 앱, 계정 |
+| `hook_event` | 005 | 훅 보고 원본(raw payload) |
+| `harness_change` | 006 | 하네스 변경 이력(파일, 이유, 출처, 전후 해시, 백업 경로) |
+| `ratchet_candidate`, `proposal_message` | 008 | 래칫 후보, 대화 패널 대화 |
+| `health_ignore` | 009 | 점검 항목 무시 |
+| `admin_auth`, `auth_session`, `auth_event`, `app_setting` | 011 | 원격 접속 관리자, 로그인 세션, 로그인 기록, 앱 설정 |
+| `metric_minute`, `disk_scan` | 012 | 1분 평균 메트릭(7일), 폴더 크기 캐시 |
+| `run_profile` | 013 | 개발 서버 실행 프로필 |
+| `probe`, `probe_result` | 014 | 헬스체크 대상, 1분 집계(7일) |
+| `log_source`, `issue`, `issue_event` | 015 | 로그 출처, 오류 이슈, 샘플(이슈당 20개, 30일) |
+
+폐기(005·007에서 삭제): `thread`, `message`, `session`, `task`, `task_event`, `permission_rule`, `permission_req`, `shared_history`, `usage`, `rate_limit`, unit의 role 행. 내 라이브러리는 DB가 아니라 `<dataDir>/library/` 파일이다. 화면·터미널 테마는 브라우저 localStorage에만 있다(20절).
 
 ### 11.3 API (요약)
 
-| 메서드 | 경로 | 상태 |
-|---|---|---|
-| GET/POST/DELETE | `/api/projects`, `/api/projects/:id` | 구현됨 |
-| POST/GET/PUT | `/api/projects/:id/scan`, `/units` | 구현됨 |
-| GET/POST/PATCH/DELETE | `/api/projects/:id/terminals`, `/terminal`, `/api/terminals/:ptyId` | 구현됨 |
-| * | `/api/accounts/**` | 구현됨 |
-| POST | `/api/hooks/:event` | P1 |
-| GET | `/api/projects/:id/sessions` | P1(재개 목록), P4(기록) |
-| GET/POST | `/api/projects/:id/harness`, `/harness/preview`, `/harness/apply` | P2 |
+라우트는 `packages/server/src/api/`에 있다(약 130개). 접두어별 요약:
 
-WS: 클라이언트 → `pty.input`, `pty.resize`, `subscribe` / 서버 → `pty.output`, `pty.exited`, `terminal.status`(P1).
+| 접두어 | 파일 | 내용 |
+|---|---|---|
+| `/api/projects`, `/api/fs/*`, `/api/status-hook/*`, `/api/units/*` | projects.ts, units.ts | 등록·수정·삭제, 폴더 찾아보기·검사·스캔, 상태 보고 훅 미리보기·설치·제거, 하위 앱 |
+| `/api/projects/:id/terminals`, `/terminal`, `/api/terminals/*`, `/sessions`, `/upload-image` | terminals.ts | 터미널 목록·생성·이름 변경·닫기·확인(seen)·계정 전환, 재개 목록, 이미지 붙여넣기 |
+| `/api/accounts/*` | accounts.ts | 계정 CRUD, 로그인 감지·가져오기, 로그인 pty |
+| `/api/hooks/:event` | hooks.ts | 상태 보고 수신(실제 루프백 전용) |
+| `/api/harness/*` | harness.ts | 파일 목록·읽기·검증·쓰기, 변경 이력·되돌리기, 범위 이동, 최종 설정, 명령 검사, 규칙 미리보기, Claude 수정 요청(assist) |
+| `/api/projects/:id/hook-library`, `/api/hooks/library`, `/bootstrap` | hook-library.ts | 훅 라이브러리 상태·미리보기·토글, Bootstrap 계획 |
+| `/api/projects/:id/runs`, `/usage` | runs.ts | 실행기록 목록·상세·도구 상세, 사용 통계 |
+| `/api/ratchet/*` | ratchet.ts | 제안 목록·요약·재분석·상세·수정·분류·거절·적용 기록 |
+| `/api/health/*`, `/api/library/*` | health-library.ts | 하네스 점검·충돌 탐지·무시·제안 만들기, 내 라이브러리 |
+| `/api/auth/*` | auth.ts | 로그인 상태·로그인·로그아웃, 관리자, 보안 설정, 모드, 세션 끊기 |
+| `/api/ops/overview`, `history`, `processes`, `disks`, `alert-rules`, `disk-usage` | ops.ts | 대시보드·시스템·디스크·경고 기준 |
+| `/api/ops/devservers/*`, `/api/ops/ports*` | ops-devservers.ts | 실행 프로필 CRUD·추천, 시작·중지·재시작, 출력, 포트 목록·종료 |
+| `/api/ops/probes/*`, `/api/ops/git*` | ops-probes-git.ts | 헬스체크 CRUD·지금 확인, Git 현황·fetch |
+| `/api/ops/log-sources/*`, `/api/ops/issues/*` | ops-issues.ts | 로그 출처, 이슈 목록·요약·상세·상태 변경, 전송 미리보기, Claude 분석, 새 터미널로 열기 |
+| `/api/config`, `/api/health`, `/api/doctor` | config.ts, health.ts | 앱 설정, 서버 생존, 환경 점검 |
+
+WS(`/ws`):
+- 클라이언트 → 서버: `subscribe`, `pty.attach`, `pty.detach`, `pty.input`, `pty.resize`, `ops.watch`
+- 서버 → 클라이언트: `pty.output`, `pty.replay`, `pty.exited`, `terminal.status`, `terminal.removed`, `hook.fired`, `harness.changed`, `ratchet.changed`, `project.created`/`updated`/`deleted`, `unit.updated`/`deleted`, `ops.metrics`, `ops.processes`, `ops.alert`, `ops.devservers`, `ops.probes`, `ops.probe.result`, `ops.git`, `ops.issues`, `ops.issue.new`
 
 ---
 
@@ -301,12 +344,12 @@ WS: 클라이언트 → `pty.input`, `pty.resize`, `subscribe` / 서버 → `pty
 
 ## 14. 운영 관찰 공통 (v3.1)
 
-운영 화면(대시보드, 시스템, 오류 이슈, 개발 서버·포트, 헬스체크, Git 현황)은 모두 **전역 화면**이다. 프로젝트별로 들어가지 않고 한 화면에서 모든 프로젝트를 보며, 화면 안의 프로젝트 필터로 좁힌다.
+운영 화면(대시보드, 시스템, 오류 이슈, 개발 서버·포트, 헬스체크, Git 현황)은 모두 **전역 화면**이다. 사이드바 "운영" 메뉴 하나 아래 탭으로 묶여 있고, 한 화면에서 모든 프로젝트를 보며 화면 안의 프로젝트 필터로 좁힌다. 예외로 개발 서버는 프로젝트 화면의 "서버" 탭에서도 그 프로젝트만 볼 수 있다.
 
 - 앱은 읽고 보여준다. 쓰는 동작은 사용자가 누른 것만: 개발 서버 시작·중지, 확인 다이얼로그를 거친 프로세스 종료, git fetch. 프로젝트 소스와 로그 파일은 쓰거나 지우지 않는다.
 - OS 차이는 `platform/`(sysinfo, ports, disk, process)에 둔다. Linux는 `/proc`·`/sys`·`ss`, Windows는 `os` 모듈·PowerShell·`netstat`. 새 npm 의존성 없이 구현하고 외부 명령 출력은 zod로 파싱한다.
 - 서버 모듈은 `core/ops/`, 라우트는 `/api/ops/*`. 기존 `/api/health`(서버 생존)와 `core/health.ts`(하네스 점검)와 구분하려고 헬스체크의 코드명은 `probe`다.
-- **과부하 방지**: 호스트 CPU·RAM은 5초마다 가볍게 수집한다. 프로세스 목록·포트·터미널별 사용량처럼 무거운 수집은 누군가 운영 화면을 보고 있을 때만(WS `subscribe` 채널 `ops`) 10~15초 주기로 돈다. 대시보드에 앱 자신의 CPU·RAM도 표시한다.
+- **과부하 방지**: 호스트 CPU·RAM은 5초마다 가볍게 수집한다. 프로세스 목록·포트·터미널별 사용량처럼 무거운 수집은 누군가 운영 화면을 보고 있을 때만(WS `ops.watch` on/off) 10~15초 주기로 돈다. 대시보드에 앱 자신의 CPU·RAM도 표시한다.
 - 알림은 상태가 바뀔 때만 보낸다(과부하 시작·해소, 헬스체크 다운·복구, 새 오류·재발). 기존 토스트·브라우저 알림 설정을 재사용한다.
 
 ## 15. 시스템과 디스크
@@ -319,9 +362,11 @@ WS: 클라이언트 → `pty.input`, `pty.resize`, `subscribe` / 서버 → `pty
 
 ## 16. 개발 서버·포트
 
-- 실행 프로필 `run_profile`(프로젝트, 이름, cwd, 명령, env, 포트, 헬스체크 URL). 하위 앱 스택으로 명령 초안을 제안하고(Maven `./mvnw spring-boot:run`, Gradle `./gradlew bootRun`, Node `dev` 스크립트) 사용자가 확정한다.
+- 실행 프로필 `run_profile`(프로젝트, 이름, cwd, 명령, env, 포트, 헬스체크 URL). 하위 앱 스택으로 명령 초안을 제안하고(Maven `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`, Gradle `./gradlew bootRun`, Node `dev` 스크립트와 패키지 매니저) 사용자가 확정한다.
+- 포트 추정: Spring `server.port`(`src/main/resources`, `./config/`, bootstrap 파일, properties·yml, `${PORT:8080}` 같은 기본값, CRLF), Vite `vite.config.*`의 `server.port`(주석 제거, 바로 아래 키만), `.env*`의 `PORT=`(Next·CRA·Nuxt·Node), 없으면 프레임워크 기본값. 추천에는 포트 출처(파일 이름 또는 "기본값 추정")를 함께 보여준다.
 - 실행은 `platform`의 `spawnProcess`(Linux는 프로세스 그룹)로 하고, 출력은 최근 5000줄 링버퍼(ANSI 제거)로 보여주며 오류 파서(17절)로도 흘린다. 앱이 종료되면 앱이 띄운 서버도 종료한다.
-- 상태: 중지 / 시작중 / 실행중(포트 리스닝 확인) / 비정상 종료(종료 코드).
+- 상태: 중지 / 시작중 / 실행중(포트 리스닝 확인) / 비정상 종료(종료 코드) / **외부 실행**(`external`: 앱이 띄우지 않았지만 프로필 포트가 열려 있음, 예: IntelliJ로 실행. "외부에서 실행 중"과 점유 PID·프로세스 이름을 보여주고 시작·중지 버튼은 숨긴다. 출력은 그 프로그램에서 보라고 안내하고, 종료는 포트 탭에서 한다). 포트 스캔 한 번으로 모든 프로필 상태를 계산한다.
+- 화면: 전역 운영 > 개발 서버·포트, 그리고 프로젝트 화면의 "서버" 탭(같은 화면을 그 프로젝트로 한정).
 - 포트 목록: 리스닝 TCP 포트, PID, 프로세스, 명령줄, 소속 프로젝트 추정(실행 프로필 → 터미널 프로세스 트리 → 프로세스 cwd). 시작 전 포트 충돌을 검사해 점유 프로세스를 보여준다.
 - 종료는 확인 다이얼로그 필수. 앱 서버 자신과 조상 프로세스, 앱 포트(설정의 서버 포트와 웹 포트)는 종료할 수 없다.
 
@@ -341,6 +386,13 @@ Sentry 방식: 로그 한 줄이 아니라 같은 오류를 묶은 **이슈** �
 - 헬스체크 `probe`(URL, 기대 상태 코드, 키워드, 주기 기본 30초, 타임아웃) + `probe_result`(1분 집계, 7일). http/https만. 실행 프로필 포트와 Actuator 의존성으로 `/actuator/health` 초안을 제안한다.
 - Git 현황: 프로젝트와 git 하위 앱마다 `git status --porcelain=v2 --branch`, 마지막 커밋, stash 수. 읽기 전용, 자동 fetch 없음(버튼으로만, `GIT_TERMINAL_PROMPT=0`). 화면을 보는 동안 60초마다, 그리고 그 프로젝트 터미널의 Stop 보고 직후 갱신한다.
 
+### 18.1 프로젝트 Git 탭 (P14)
+
+- 구성: 서버 `core/ops/git-ops.ts`(변경·로그·커밋·push·pull·충돌 해결), `git-branch.ts`(브랜치·원격·push/pull 미리보기·`git init`), `git-account.ts`(계정), 웹 `components/git/`(GitPanel, BranchPopup, PushDialog, PullDialog, AccountsDialog, InitDialog). 모든 쓰기는 사용자가 누른 동작 하나이고 저장소 단위로 한 번에 하나만 실행한다(`exclusive`, 이미 진행 중이면 409).
+- 저장소 인식: 프로젝트 루트, 그 아래 **2단계 폴더**(node_modules·dist 등 제외), `unit` git 단위. 루트가 저장소이면서 be/fe/mobile도 각자 저장소인 구성을 허용하고, 루트의 변경 목록에서는 중첩 저장소 폴더(`dir/`)를 뺀다. 클라이언트가 보내는 `path`는 이렇게 찾은 저장소와 일치해야 하고, 파일은 저장소 상대 경로(`..`·절대 경로 금지), 브랜치·원격 이름은 `checkRef`로 검증한다.
+- push/pull: 대상은 명시(원격/브랜치) → upstream → origin+같은 이름 순. 푸시 미리보기는 `원격/브랜치..HEAD`(원격에 없으면 어느 원격에도 없는 커밋), 풀 미리보기는 `HEAD..원격/브랜치`. 푸시는 `HEAD:refs/heads/<브랜치>`, 강제는 `--force-with-lease`만. 풀은 merge·rebase·ff-only를 고르고, 충돌로 멈추면 `operation`(merge/rebase/cherry-pick, `.git` 안 파일로 판정)으로 상태를 보여 주며 abort/continue와 파일별 해결(내 쪽/받은 쪽/직접 고침)을 제공한다. 변경이 있어 막히면 git 메시지를 한국어로 풀어 보여 주고 자동 stash는 하지 않는다.
+- 계정: 전역 목록은 DB(`git_account`), 적용은 저장소의 `--local` git config(`user.name/email`, `credential.https://호스트.username`, `core.sshCommand`)이므로 어느 저장소가 어느 계정인지는 git이 기준이다. 토큰은 `git credential approve`로 자격 증명 저장소에 넘기고 앱은 저장·로그에 남기지 않는다. 전역 git 설정은 건드리지 않는다.
+
 ## 19. 원격 접속과 보안 (v3.1)
 
 - 모드: **로컬 전용**(기본, 127.0.0.1) / **원격 허용**(관리자 계정이 있어야 켤 수 있음, `config.server.host`를 `0.0.0.0`으로 저장하고 재시작 안내. 앱이 스스로 재시작하지 않는다).
@@ -351,3 +403,10 @@ Sentry 방식: 로그 한 줄이 아니라 같은 오류를 묶은 **이슈** �
 - HTTPS는 Tailscale 또는 리버스 프록시에 맡긴다. 원격 http 접속이면 경고 배너.
 - 배포: 서버가 빌드된 웹(`packages/web/dist`)을 같은 포트로 제공한다. Linux 배포 방법은 `docs/deploy-linux.md`.
 - DB: 인스턴스마다 로컬 SQLite. 앱 데이터(경로, PID, transcript, 오프셋, 메트릭)는 기계에 묶여 있어 공유 의미가 없고, 원격 DB는 네트워크 의존·비밀 유출·마이그레이션 동기화 비용만 늘린다. 필요해지면 원격 DB 대신 설정 내보내기/가져오기와 "연결된 인스턴스"(다른 인스턴스 API 조회)를 검토한다.
+
+## 20. 화면·터미널 테마 (P12, 사용자 요청)
+
+- 화면 테마: 다크(기본) / 라이트 / 시스템(OS의 `prefers-color-scheme`를 따라가며 바뀌면 즉시 전환), 포인트 색 4종(보라·파랑·초록·분홍).
+- 구현: 화면 코드는 Tailwind 색(zinc, violet, red 등)을 그대로 쓰고, `<html>`에 `data-theme`·`color-scheme`과 Tailwind 색 변수를 덮어쓴다(`packages/web/src/lib/themes.ts`). 라이트는 zinc 단계를 뒤집고, 포인트 색은 violet 변수를 고른 색 단계로 바꾼다. 그래서 테마를 바꿔도 컴포넌트 코드는 수정하지 않는다.
+- 터미널 색상: "화면 테마 따라가기"(기본) + 프리셋 8종(기본 다크·라이트, Dracula, Tokyo Night, One Dark, Solarized Dark·Light, Monokai). 열려 있는 xterm에 즉시 반영하고, 터미널 탭 줄 배경도 `--term-bg`/`--term-fg` 변수로 맞춘다. 글꼴·크기 설정(P1부터 있음)과 같은 "터미널 모양" 섹션에 둔다.
+- 저장: 브라우저 localStorage(`ai-office:settings:appearance`)에만 둔다. 서버·DB 변경은 없고, 기기·브라우저마다 따로다. 첫 렌더 전에 적용해 깜빡임이 없다.

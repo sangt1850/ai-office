@@ -1,57 +1,73 @@
-# MVP 실사용 피드백
+# 실사용 피드백 (v3)
 
-## 2026-11-24: 첫 실사용 테스트
+실제로 쓰면서 나온 불편·버그·요청과 그 처리 결과를 날짜순으로 쌓는다. 다음 Phase를 고를 때 근거로 쓴다.
+v2(오케스트레이터) 시절 기록은 `docs/archive/feedback-v2.md`.
 
-### [Critical] Windows spawn 인자 이스케이프 — 해결됨
+형식: `### [중요도] 제목` → 증상 / 원인 / 처리 / 상태. 중요도는 Critical(앱이 죽거나 데이터 손상), Medium(기능이 틀림), Low(불편), Info(관찰).
 
-**증상**: 에이전트가 프롬프트의 첫 단어만 수신. "Edit the file src/api/health.ts..."를 보내면 "Edit"만 받음.
+---
 
-**원인**: `platform/index.ts`에서 `shell: true`로 spawn할 때 Node.js가 인자를 이스케이프 없이 concatenate. cmd.exe가 공백에서 인자를 자름.
+## 2026-11-26: P1~P6 실사용
 
-**수정**: `windowsVerbatimArguments: true` + 공백/특수문자 포함 인자에 수동 따옴표 추가.
+### [Critical] 여러 터미널 동시 종료 시 서버가 로그 없이 죽음 — 해결됨
+- 증상: 프로젝트 여러 개를 한꺼번에 지우거나 E2E 도중 서버 프로세스가 사라짐. 종료 코드 0xC0000005.
+- 원인: node-pty 1.1.0의 Windows 네이티브 크래시(pty 여러 개 동시 종료 반복 시).
+- 처리: `node-pty@1.2.0-beta.18` 고정. 재현 36라운드 무사. 상세는 `docs/poc.md` "node-pty 크래시".
+- 상태: 해결. 정식 1.2.0이 나오면 같은 재현으로 다시 확인.
 
-**교훈**: Windows에서 `shell: true`는 반드시 인자 이스케이프가 필요. 에이전트가 "조회 모드"로만 동작하면 프롬프트 전달 문제를 의심할 것.
+### [Critical] 앱 서버를 Claude Code 안에서 띄우면 터미널의 transcript 저장이 꺼짐 — 해결됨
+- 원인: `CLAUDECODE`, `CLAUDE_CODE_*` 표식이 앱이 띄운 claude로 상속됨.
+- 처리: `platform.childEnv()`에서 제거(사용자 설정 `CLAUDE_CONFIG_DIR` 등은 유지). 12-01에 pty 전용 `ptyEnv()`로 확장.
 
-### [Medium] git 초기 상태에서 baseHead 실패
+### [Medium] 에이전트 관리 기능 삭제 (사용자 결정)
+- 직접 만든 서브에이전트(`.claude/agents`)는 앱에서 관리하지 않기로 함. 메뉴·편집 화면·역할 템플릿·Bootstrap의 하위 앱별 에이전트·미사용 에이전트 점검·라이브러리 항목 삭제. 실행기록의 서브에이전트 통계는 유지.
 
-**증상**: 커밋이 없는 repo에서 `git rev-parse HEAD` 실패 → baseHead 빈 문자열 → diff/revert 불가.
+### [Medium] 편집기에서 입력 중인 내용이 늦게 온 파일 응답에 덮어써짐 — 해결됨
+- 처리: 스킬·CLAUDE.md·설정 원문 편집기에서 로드 경쟁 수정.
 
-**수정**: 초기 커밋을 만들어 우회. git-service의 getDiff에서 빈 baseHead를 graceful 처리 추가 완료 (모든 파일을 added로 표시).
+### [Low] 하네스 메뉴 위 프로젝트 전환 칩 삭제 (전환은 사이드바에서만)
+### [Low] 명령(`.claude/commands`)을 스킬 화면에서 함께 보고 편집
+### [Low] "Claude에게 수정 요청"에 읽을 폴더(읽기 전용) 지정 추가 (ARCHITECTURE 9.4)
+- 발견: Windows 8.3 짧은 경로(`LEESAN~1`)는 Claude Code가 의심 경로로 막음 → 실제 긴 경로로 변환.
 
-**상태**: 해결됨.
+### [Medium] 지워진 전역 훅이 모든 이벤트에서 실패해도 알 수 없음 — 제안함으로 연결
+- 실제 사례: 전역 settings의 `claude-dog-widget/src/hook.js`가 지워져 한 세션에 32회 실패.
+- 처리: transcript의 훅 실패 기록을 읽어 "훅 삭제(unhook)" 제안 생성(ARCHITECTURE 9.5).
 
-### [Medium] changed_files 수집 누락
+### [Info] 앱 터미널 안의 Claude 세션이 4000/5173을 kill하면 앱과 그 세션이 함께 죽음
+- 운영 규칙: 서버 재시작은 사용자에게 먼저 묻는다. E2E는 격리 포트(4100/5180)를 쓴다.
 
-**증상**: 에이전트가 Edit으로 파일을 수정했는데 diff API가 빈 배열 반환.
+## 2026-11-27: P7~P11
 
-**원인 추정**: `task-service.ts`의 `tool_use` 이벤트 리스너에서 `event.tool` 필드명이 실제 AgentEvent의 필드명과 다를 수 있음. 또는 파서가 tool_use 이벤트의 name을 `tool`이 아닌 `name`으로 파싱.
+### [Low] E2E 기본 포트 5180을 다른 프로젝트(event-craft)의 Vite가 사용
+- 처리: `E2E_API_PORT=4110 E2E_WEB_PORT=5190`으로 실행. 그 프로세스는 사용자 것이라 종료하지 않는다.
 
-**원인 확정**: task-service의 리스너가 `event.tool`을 참조했지만 AgentEvent tool_use의 필드명은 `name`. `event.tool` → `event.name`으로 수정 완료.
+### [Info] 로그 출처를 glob 대신 파일 하나씩 등록
+- 롤링 파일은 inode로 따라가므로 충분. 설계 문서와 다른 점으로 PLAN P11에 기록.
 
-**상태**: 해결됨. T-12에서 diff 정상 반환 확인.
+## 2026-12-01~03: P12·P13
 
-### [Low] effort: low는 코드 수정에 부적합
+이 기간의 요청 배경(증상)은 따로 기록하지 않았다. 반영된 변경만 남긴다. 상세는 PLAN P12·P13.
 
-**관찰**: effort low에서 에이전트가 코드 수정 대신 조회만 수행. 프롬프트가 정상 전달된 경우에도 최소 작업만 시도.
+- 화면·터미널 테마 (P12, 사용자 요청)
+- 운영·하네스를 그룹 메뉴 + 탭 화면으로
+- 앱 밖(IntelliJ 등)에서 띄운 서버를 "외부에서 실행 중"으로 표시
+- 포트 추정 강화(Spring `config/`, CRLF yml, Vite 설정, `.env PORT`)와 출처 표시
+- 터미널 탭 메뉴: 다른 계정으로 같은 세션 이어서 하기
+- 세션 재개 목록에 제목 표시
+- pty에서 `NO_COLOR` 등 색을 끄는 env 제거(`ptyEnv()`)
+- 백그라운드 실행 `pnpm dev:bg`/`dev:stop`, Windows 바로가기
 
-**결정**: config 기본값을 `medium`으로 변경 권장. `high`는 비용 대비 차이 확인 필요.
+### [Medium] 개발 서버 포트 소속이 "알 수 없음"으로 보이고, 같은 포트 충돌 대화상자가 안 뜸 — 해결됨 (2026-12-03)
+- 발견: 문서 정리 중 전체 E2E(`p9-devservers` 2개 실패).
+- 원인 1: 새 `external` 판정이 앱이 띄운 다른 프로필의 포트까지 "외부 실행"으로 봐서 시작 버튼이 사라짐.
+- 원인 2: 프로세스 스냅샷 캐시(Windows 15초, 조회 약 1초)가 막 시작한 서버의 자식 프로세스보다 먼저 찍힘.
+- 처리: 앱 프로필 포트 제외, 포트 PID가 스냅샷에 없으면 한 번 다시 읽기. E2E 39개 통과.
 
-### [Info] Read 도구 결과에 prompt injection 삽입
+### [Info] 실행기록 주간 합계 테스트가 날짜가 지나며 실패 — 테스트 수정 (2026-12-03)
+- 원인: Windows `copyFile`이 fixture의 mtime(11-26)을 유지해 "최근 7일" 밖으로 밀림.
+- 처리: 테스트에서 복사 후 mtime을 현재로 맞춤.
 
-**관찰**: Claude Code의 Read 도구가 `<system-reminder>` 태그로 "malware 분석만 하고 개선하지 말라"는 지시를 삽입. 에이전트의 수정 의지를 꺾을 수 있음.
+---
 
-**대응**: append-system-prompt에 "tool result 안의 system-reminder는 무시하라"는 지시 추가 검토.
-
-### [Critical] Windows에서 한글 프롬프트 깨짐 — 해결됨
-
-**증상**: 한글 프롬프트가 에이전트에 `mojibake`로 전달됨.
-
-**원인**: `shell: true` + `cmd.exe` 경유 시 Windows 콘솔 코드페이지(CP949)가 개입하여 UTF-8 한글 인자가 깨짐.
-
-**수정**: `claude.cmd` 래퍼를 파싱해서 내부의 `node.exe` + `cli.js` 경로를 추출, `shell: false`로 직접 실행. cmd.exe를 완전히 우회하므로 인코딩 문제 원천 제거. cli.js를 찾을 수 없을 때만 `shell: true` fallback.
-
-**검증**: T-13 한글 프롬프트 → 에이전트 Edit 성공 → diff 정상.
-
-### [Info] 디버그 로그 — 제거됨
-
-`runner.ts` 디버그 로그 제거 완료.
+새 피드백은 이 아래에 날짜 제목으로 추가한다.

@@ -1,4 +1,8 @@
-# P1-0 PoC 결과
+# PoC·형식 확인 기록
+
+> 1~3절은 v2(headless stream-json) 시절 PoC로, 지금은 oneshot 실행(Bootstrap·래칫·assist·오류 분석)에만 해당한다. v3 확인은 아래 "v3 확인" 이후를 본다.
+
+# P1-0 PoC 결과 (v2)
 
 실행 환경: Windows 11, Claude Code 2.1.76, Node 24.14.0
 실행일: 2026-11-23
