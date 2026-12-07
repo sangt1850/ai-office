@@ -3,6 +3,7 @@ import { api } from '../../api/client';
 import { onWsMessage } from '../../lib/ws';
 import { apiError } from '../../lib/harness';
 import { relativeTime } from '../../lib/format';
+import { SkeletonRegion, SkeletonTable } from '../Skeleton';
 import { Empty, PageHeader } from './common';
 
 interface GitRepo {
@@ -74,7 +75,7 @@ export function GitView() {
           </label>
         </div>
         {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-[13px] ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
-        {!repos ? <Empty>저장소를 읽는 중…</Empty> : list.length === 0 ? <Empty>{repos.length === 0 ? 'git 저장소가 있는 프로젝트가 없습니다' : '조건에 맞는 저장소가 없습니다'}</Empty> : (
+        {!repos ? <SkeletonRegion label="저장소를 읽는 중"><SkeletonTable rows={4} cols={7} /></SkeletonRegion> : list.length === 0 ? <Empty>{repos.length === 0 ? 'git 저장소가 있는 프로젝트가 없습니다' : '조건에 맞는 저장소가 없습니다'}</Empty> : (
           <table className="w-full text-[13px]" data-testid="git-table">
             <thead>
               <tr className="text-left text-zinc-500 border-b border-zinc-800">

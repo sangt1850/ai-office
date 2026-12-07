@@ -7,6 +7,7 @@ import {
   formatBytes, levelClass, ownerText, useOpsWatch,
   type AlertRules, type DiskInfo, type Overview, type ProcRow, type Sample,
 } from '../../lib/ops';
+import { SkeletonCard, SkeletonList, SkeletonRegion, SkeletonTable } from '../Skeleton';
 import { Empty, Meter, PageHeader, Sparkline } from './common';
 import { AlertList } from './DashboardView';
 
@@ -76,7 +77,14 @@ function OverviewTab() {
     return [...filtered].sort((a, b) => (sort === 'cpu' ? b.cpu - a.cpu || b.rss - a.rss : b.rss - a.rss)).slice(0, 200);
   }, [procs, q, sort]);
 
-  if (!ov) return <div className="text-[13px] text-zinc-500">불러오는 중…</div>;
+  if (!ov) {
+    return (
+      <SkeletonRegion label="시스템 정보를 불러오는 중" className="space-y-6">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{Array.from({ length: 4 }, (_, i) => <SkeletonCard key={i} />)}</div>
+        <SkeletonTable rows={5} cols={5} />
+      </SkeletonRegion>
+    );
+  }
   const s = ov.latest;
   const series = range === '1h'
     ? { cpu: ov.history.map((h) => h.cpu), mem: ov.history.map((h) => h.mem), temp: ov.history.map((h) => h.temp) }
@@ -213,7 +221,7 @@ function DiskTab() {
     <div className="space-y-6" data-testid="disk-tab">
       <section className="space-y-2">
         <h2 className="text-[15px] font-semibold text-zinc-200">드라이브</h2>
-        {!disks ? <Empty>불러오는 중…</Empty> : disks.length === 0 ? <Empty>드라이브 정보를 읽지 못했습니다</Empty> : (
+        {!disks ? <SkeletonRegion label="드라이브 정보를 불러오는 중"><SkeletonList rows={2} /></SkeletonRegion> : disks.length === 0 ? <Empty>드라이브 정보를 읽지 못했습니다</Empty> : (
           <div className="space-y-3" data-testid="disk-list">
             {disks.map((d) => {
               const pct = (100 * d.used) / d.total;

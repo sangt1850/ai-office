@@ -6,6 +6,7 @@ import {
   formatBytes, formatUptime, levelClass, ownerText, useOpsWatch,
   type OpsAlert, type Overview, type Sample,
 } from '../../lib/ops';
+import { Skeleton, SkeletonCard, SkeletonRegion, SkeletonTable } from '../Skeleton';
 import { Empty, Meter, PageHeader, Sparkline, StatCard } from './common';
 
 export function DashboardView() {
@@ -32,7 +33,23 @@ export function DashboardView() {
     return () => { clearInterval(t); off(); };
   }, [load]);
 
-  if (!ov) return <div className="flex-1 p-6 text-[13px] text-zinc-500">{error ?? '불러오는 중…'}</div>;
+  if (!ov && error) return <div className="flex-1 p-6 text-[13px] text-red-300">{error}</div>;
+  if (!ov) {
+    return (
+      <div className="flex-1 h-full flex flex-col bg-zinc-900 overflow-hidden" data-testid="dashboard-loading">
+        <PageHeader title="대시보드" sub={<Skeleton className="h-3.5 w-64 mt-1" />} />
+        <SkeletonRegion label="대시보드를 불러오는 중" className="flex-1 overflow-hidden px-6 py-5 space-y-6">
+          <div className="grid grid-cols-2 xl:grid-cols-5 gap-3">
+            {Array.from({ length: 5 }, (_, i) => <SkeletonCard key={i} />)}
+          </div>
+          <Skeleton className="h-4 w-24" />
+          <SkeletonTable rows={4} cols={7} />
+          <Skeleton className="h-4 w-32" />
+          <SkeletonTable rows={3} cols={5} />
+        </SkeletonRegion>
+      </div>
+    );
+  }
 
   const s = ov.latest;
   const hist = ov.history;

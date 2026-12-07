@@ -3,6 +3,7 @@ import type { Project } from '@ai-office/shared';
 import { api } from '../../api/client';
 import { onWsMessage } from '../../lib/ws';
 import { apiError } from '../../lib/harness';
+import { SkeletonList, SkeletonRegion } from '../Skeleton';
 import { ConfirmDialog, Empty, PageHeader, Sparkline } from './common';
 
 type ProbeState = 'up' | 'slow' | 'down' | 'unknown' | 'paused';
@@ -85,7 +86,7 @@ export function ProbesView() {
           </div>
         )}
         {editing && <ProbeForm projects={projects} initial={editing} onCancel={() => setEditing(null)} onDone={() => { setEditing(null); load(); }} />}
-        {!probes ? <Empty>불러오는 중…</Empty> : probes.length === 0 && !editing ? <Empty>헬스체크가 없습니다. 개발 서버의 주소를 추가해 보세요.</Empty> : (
+        {!probes ? <SkeletonRegion label="헬스체크를 불러오는 중"><SkeletonList rows={3} /></SkeletonRegion> : probes.length === 0 && !editing ? <Empty>헬스체크가 없습니다. 개발 서버의 주소를 추가해 보세요.</Empty> : (
           <ul className="space-y-2" data-testid="probe-list">
             {probes.map((p) => {
               const st = STATE[p.state];

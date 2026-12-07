@@ -7,6 +7,7 @@ import { relativeTime } from '../../lib/format';
 import { formatBytes } from '../../lib/ops';
 import { useAppStore } from '../../stores/app';
 import { Banner } from '../Banner';
+import { Skeleton, SkeletonLines, SkeletonList, SkeletonRegion } from '../Skeleton';
 import { ConfirmDialog, Empty, PageHeader, Sparkline } from './common';
 
 type IssueKind = 'app' | 'sql' | 'startup' | 'other';
@@ -108,7 +109,7 @@ export function IssuesView() {
       </div>
       <div className="flex-1 flex min-h-0">
         <div className="w-[44%] min-w-[360px] border-r border-zinc-800 overflow-y-auto">
-          {!issues ? <Empty>불러오는 중…</Empty> : issues.length === 0 ? (
+          {!issues ? <SkeletonRegion label="오류 이슈를 불러오는 중"><SkeletonList rows={4} /></SkeletonRegion> : issues.length === 0 ? (
             <Empty>{status === 'open' ? '열린 이슈가 없습니다. 로그 출처를 등록하면 새 오류가 여기에 모입니다.' : '이슈가 없습니다'}</Empty>
           ) : (
             <ul data-testid="issue-list">
@@ -192,7 +193,8 @@ function IssueDetail({ id, projectName, onChanged }: { id: number; projectName: 
     } catch (e) { setError(apiError(e).message); }
   }
 
-  if (!data) return <Empty>{error ?? '불러오는 중…'}</Empty>;
+  if (!data && error) return <Empty>{error}</Empty>;
+  if (!data) return <SkeletonRegion label="이슈 상세를 불러오는 중" className="p-4 space-y-4"><Skeleton className="h-5 w-2/3" /><SkeletonLines lines={5} /></SkeletonRegion>;
   const { issue, events, hourly } = data;
   const ev = events[sample];
 
