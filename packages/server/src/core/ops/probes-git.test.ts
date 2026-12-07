@@ -21,9 +21,9 @@ describe('git status parser', () => {
       '2 R. N... 100644 100644 100644 a b R100 new.ts\told.ts',
       'u UU N... 100644 100644 100644 100644 a b c conflict.ts',
       '? notes.txt',
-      '? tmp/',
+      '? tmp/', // with --untracked-files=all only a nested repository is still shown as "dir/": not counted
     ].join('\n');
-    expect(parseStatusV2(text)).toEqual({ branch: 'feature/x', detached: false, upstream: 'origin/feature/x', ahead: 2, behind: 5, staged: 3, unstaged: 2, untracked: 2, conflicts: 1 });
+    expect(parseStatusV2(text)).toEqual({ branch: 'feature/x', detached: false, upstream: 'origin/feature/x', ahead: 2, behind: 5, staged: 3, unstaged: 2, untracked: 1, conflicts: 1 });
     expect(parseStatusV2('# branch.oid abc\n# branch.head (detached)\n')).toMatchObject({ branch: null, detached: true, upstream: null });
   });
 });
@@ -151,14 +151,14 @@ describe('probes and git API', () => {
     g(root, 'add', 'a.txt');
     g(root, 'commit', '-q', '-m', '첫 커밋');
     fs.writeFileSync(path.join(root, 'a.txt'), '2');
-    fs.writeFileSync(path.join(root, 'new.txt'), 'n'); // untracked: new.txt, pom.xml (earlier test), web-api/
+    fs.writeFileSync(path.join(root, 'new.txt'), 'n'); // untracked: new.txt, pom.xml (earlier test); web-api/ is a repository of its own and not counted
     const sub = path.join(root, 'web-api');
     fs.mkdirSync(sub);
     g(sub, 'init', '-q', '-b', 'develop');
 
     const r = (await app.inject({ method: 'GET', url: '/api/ops/git?refresh=1' })).json();
     const rootRepo = r.repos.find((x: { rel: string }) => x.rel === '');
-    expect(rootRepo).toMatchObject({ projectName: 'probeproj', branch: 'main', unstaged: 1, untracked: 3, upstream: null, error: null });
+    expect(rootRepo).toMatchObject({ projectName: 'probeproj', branch: 'main', unstaged: 1, untracked: 2, upstream: null, error: null });
     expect(rootRepo.lastCommit.subject).toBe('첫 커밋');
     const subRepo = r.repos.find((x: { rel: string }) => x.rel === 'web-api');
     expect(subRepo).toMatchObject({ branch: 'develop', lastCommit: null, remote: null });

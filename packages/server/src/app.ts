@@ -20,6 +20,7 @@ import { registerStaticRoutes } from './api/static.js';
 import { registerOpsRoutes } from './api/ops.js';
 import { registerDevServerRoutes } from './api/ops-devservers.js';
 import { registerProbeGitRoutes } from './api/ops-probes-git.js';
+import { registerGitBranchRoutes } from './api/ops-git-branch.js';
 import { registerIssueRoutes } from './api/ops-issues.js';
 import { authorize, originAllowed } from './core/auth.js';
 
@@ -94,6 +95,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerOpsRoutes(app);
   registerDevServerRoutes(app);
   registerProbeGitRoutes(app);
+  registerGitBranchRoutes(app);
   registerIssueRoutes(app);
   registerStaticRoutes(app);
 
