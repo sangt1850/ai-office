@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev:bg": "node scripts/dev-bg.js",
+    "dev:stop": "node scripts/dev-bg.js --stop",
     "predev": "node scripts/kill-ports.js 4000 5173",
     "dev": "pnpm --filter shared build && concurrently -n server,web -c blue,green \"pnpm --filter server dev\" \"pnpm --filter web dev\"",
     "build": "pnpm --filter shared build && pnpm --filter server build && pnpm --filter web build",
