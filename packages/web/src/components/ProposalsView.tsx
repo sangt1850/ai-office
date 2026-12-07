@@ -178,7 +178,7 @@ export function ProposalsView() {
                     {c.action === 'edit' && c.customDraft === null && <span className="text-zinc-400">오른쪽 대화 패널에서 어떻게 고칠지 말해 주세요</span>}
                     {detail.draft.deleteFile && <span className="text-red-300">파일 삭제</span>}
                   </div>
-                  <pre className="m-0 py-2 font-mono text-[12px] leading-[1.7] bg-[#0c0c0e] overflow-x-auto max-h-[340px]" data-testid="proposal-diff">
+                  <pre className="m-0 py-2 font-mono text-[12px] leading-[1.7] bg-sunken overflow-x-auto max-h-[340px]" data-testid="proposal-diff">
                     {diff.map((l, i) => l.kind === 'gap' ? <div key={i} className="px-3 text-zinc-600">⋯ {l.count}줄 같음</div>
                       : <div key={i} className={`px-3 whitespace-pre ${l.kind === 'add' ? 'bg-emerald-950 text-emerald-300' : l.kind === 'del' ? 'bg-red-950/70 text-red-300' : 'text-zinc-500'}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>)}
                   </pre>

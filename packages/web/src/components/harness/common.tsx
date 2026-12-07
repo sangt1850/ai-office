@@ -17,7 +17,7 @@ export function CodeArea({ value, onChange, issues = [], label, minRows = 18, re
   const issueLines = new Map<number, Issue>();
   for (const i of issues) if (i.line && !issueLines.has(i.line)) issueLines.set(i.line, i);
   return (
-    <div className="flex border border-zinc-800 rounded-lg overflow-hidden bg-[#0c0c0e] font-mono text-[13px] leading-[1.75]">
+    <div className="flex border border-zinc-800 rounded-lg overflow-hidden bg-sunken font-mono text-[13px] leading-[1.75]">
       <div ref={gutter} aria-hidden="true" className="select-none overflow-hidden text-right py-3 bg-zinc-950/70 border-r border-zinc-800" style={{ maxHeight: `${minRows * 1.75 + 1.5}rem` }}>
         {Array.from({ length: lines }, (_, i) => {
           const iss = issueLines.get(i + 1);

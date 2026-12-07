@@ -105,7 +105,7 @@ function FileDiff({ f }: { f: DiffFile }) {
         {f.after === '' && f.before !== '' && <span className="text-[11px] text-red-300">삭제</span>}
         <span className="ml-auto text-[12px]"><span className="text-emerald-400">+{stats.added}</span> <span className="text-red-400">−{stats.removed}</span></span>
       </div>
-      <pre className="m-0 py-2 font-mono text-[12px] leading-[1.7] bg-[#0c0c0e] overflow-x-auto max-h-[360px]">
+      <pre className="m-0 py-2 font-mono text-[12px] leading-[1.7] bg-sunken overflow-x-auto max-h-[360px]">
         {view.map((l, idx) => l.kind === 'gap'
           ? <div key={idx} className="px-3 text-zinc-600">⋯ {l.count}줄 같음</div>
           : (

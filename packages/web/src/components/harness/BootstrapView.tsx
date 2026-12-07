@@ -105,7 +105,7 @@ export function BootstrapView({ project, files, reload }: { project: Project; fi
                     {drafts[sel.key] !== sel.after && <span className="text-[12px] text-emerald-300">Claude가 다듬음</span>}
                     {!assist && <Btn onClick={() => setAssist(true)}>Claude에게 수정 요청</Btn>}
                   </div>
-                  <pre className="flex-1 m-0 py-3 font-mono text-[12px] leading-[1.7] bg-[#0c0c0e] overflow-auto" data-testid="bootstrap-preview">
+                  <pre className="flex-1 m-0 py-3 font-mono text-[12px] leading-[1.7] bg-sunken overflow-auto" data-testid="bootstrap-preview">
                     {preview.map((l, i) => l.kind === 'gap' ? <div key={i} className="px-4 text-zinc-600">⋯ {l.count}줄 같음</div>
                       : <div key={i} className={`px-4 whitespace-pre ${l.kind === 'add' ? 'text-emerald-300' : l.kind === 'del' ? 'text-red-300' : 'text-zinc-500'}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>)}
                   </pre>

@@ -170,9 +170,9 @@ export function RunsView({ projectId }: { projectId: string }) {
                   {tool.d && (
                     <>
                       <div className="text-[12px] text-zinc-500">INPUT</div>
-                      <pre className="m-0 p-2.5 bg-[#0c0c0e] rounded-lg font-mono text-[12px] whitespace-pre-wrap break-all text-zinc-300">{tool.d.input}</pre>
+                      <pre className="m-0 p-2.5 bg-sunken rounded-lg font-mono text-[12px] whitespace-pre-wrap break-all text-zinc-300">{tool.d.input}</pre>
                       <div className="text-[12px] text-zinc-500">RESULT{tool.d.denial ? ` · ${DENIAL[tool.d.denial] ?? tool.d.denial}` : tool.d.isError ? ' · 오류' : ''}</div>
-                      <pre className={`m-0 p-2.5 rounded-lg font-mono text-[12px] whitespace-pre-wrap break-all ${tool.d.isError ? 'bg-amber-950/40 text-amber-100' : 'bg-[#0c0c0e] text-zinc-300'}`}>{tool.d.result || '(결과 없음)'}</pre>
+                      <pre className={`m-0 p-2.5 rounded-lg font-mono text-[12px] whitespace-pre-wrap break-all ${tool.d.isError ? 'bg-amber-950/40 text-amber-100' : 'bg-sunken text-zinc-300'}`}>{tool.d.result || '(결과 없음)'}</pre>
                     </>
                   )}
                 </aside>

@@ -68,7 +68,7 @@ export function HistoryView({ target, files }: { target: Target; files: FileList
               <Btn onClick={() => void startRevert()}>이 변경 되돌리기</Btn>
             </SectionHeader>
             <div className="text-[13px] text-zinc-400 font-mono break-all">{detail.abs}</div>
-            <pre className="m-0 py-2 font-mono text-[12px] leading-[1.7] bg-[#0c0c0e] border border-zinc-800 rounded-lg overflow-x-auto" data-testid="history-diff">
+            <pre className="m-0 py-2 font-mono text-[12px] leading-[1.7] bg-sunken border border-zinc-800 rounded-lg overflow-x-auto" data-testid="history-diff">
               {lines.map((l, i) => l.kind === 'gap'
                 ? <div key={i} className="px-3 text-zinc-600">⋯ {l.count}줄 같음</div>
                 : <div key={i} className={`px-3 whitespace-pre ${l.kind === 'add' ? 'bg-emerald-950 text-emerald-300' : l.kind === 'del' ? 'bg-red-950/70 text-red-300' : 'text-zinc-500'}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>)}

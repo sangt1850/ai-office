@@ -79,7 +79,7 @@ export function AssistPanel({ target, threadKey, fileKey, draft, context, placeh
   }
 
   return (
-    <aside aria-label="Claude에게 수정 요청" className="flex flex-col min-h-0 h-full bg-[#141416] border-l border-zinc-800" data-testid="assist-panel">
+    <aside aria-label="Claude에게 수정 요청" className="flex flex-col min-h-0 h-full bg-raised border-l border-zinc-800" data-testid="assist-panel">
       <div className="flex items-center gap-2 px-4 py-3 border-b border-zinc-800">
         <span className="font-semibold text-[14px] text-zinc-100 flex-1">Claude에게 수정 요청</span>
         <select aria-label="모델" value={model} onChange={(e) => setModel(e.target.value as 'haiku' | 'sonnet')} className="bg-zinc-950 border border-zinc-700 rounded-md px-1.5 py-1 text-[12px] text-zinc-300">

@@ -7,8 +7,12 @@ import { api } from '../api/client';
 import type { Account, AccountAuthType, DoctorCheck } from '@ai-office/shared';
 import { requestNotificationPermission } from './Notifier';
 import { SecuritySettings } from './SecuritySettings';
+import {
+  ACCENTS, TERMINAL_PRESETS, resolveTerminalTheme,
+  type ThemeMode, type TerminalThemeId,
+} from '../lib/themes';
 
-type SettingsTab = 'run' | 'terminal' | 'account' | 'security' | 'doctor';
+type SettingsTab = 'run' | 'appearance' | 'terminal' | 'account' | 'security' | 'doctor';
 
 export function SettingsView() {
   const [tab, setTab] = useState<SettingsTab>('run');
@@ -21,6 +25,9 @@ export function SettingsView() {
         <div className="flex gap-1" role="tablist">
           <TabButton active={tab === 'run'} onClick={() => setTab('run')}>
             실행 · 알림
+          </TabButton>
+          <TabButton active={tab === 'appearance'} onClick={() => setTab('appearance')}>
+            화면 테마
           </TabButton>
           <TabButton active={tab === 'terminal'} onClick={() => setTab('terminal')}>
             터미널 모양
@@ -41,6 +48,7 @@ export function SettingsView() {
       <div className="flex-1 overflow-y-auto px-6 py-6">
         {tab === 'run' && <RunSettings />}
         {tab === 'doctor' && <DoctorSettings />}
+        {tab === 'appearance' && <AppearanceSettings />}
         {tab === 'terminal' && <TerminalSettings />}
         {tab === 'account' && <AccountSettings />}
         {tab === 'security' && <SecuritySettings />}
@@ -213,11 +221,93 @@ const FONT_OPTIONS = [
   { label: 'SF Mono (macOS)', value: "'SF Mono', monospace" },
 ];
 
+const MODE_OPTIONS: { value: ThemeMode; label: string; hint: string }[] = [
+  { value: 'dark', label: '다크', hint: '어두운 화면' },
+  { value: 'light', label: '라이트', hint: '밝은 화면' },
+  { value: 'system', label: '시스템', hint: 'OS 설정을 따라감' },
+];
+
+function AppearanceSettings() {
+  const { appearance, updateAppearance } = useSettingsStore();
+
+  return (
+    <div className="max-w-md space-y-6" data-testid="appearance-settings">
+      <Field label="화면 테마">
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="화면 테마">
+          {MODE_OPTIONS.map((m) => {
+            const on = appearance.mode === m.value;
+            return (
+              <button
+                key={m.value}
+                role="radio"
+                aria-checked={on}
+                data-testid={`theme-mode-${m.value}`}
+                onClick={() => updateAppearance({ mode: m.value })}
+                className={`rounded-lg border px-3 py-2.5 text-left transition-colors
+                  ${on ? 'border-violet-500 bg-violet-950/40' : 'border-zinc-700 bg-zinc-800 hover:border-zinc-500'}`}
+              >
+                <div className="text-[14px] font-medium text-zinc-100">{m.label}</div>
+                <div className="text-[12px] text-zinc-500">{m.hint}</div>
+              </button>
+            );
+          })}
+        </div>
+      </Field>
+
+      <Field label="포인트 색">
+        <div className="flex gap-2" role="radiogroup" aria-label="포인트 색">
+          {ACCENTS.map((a) => {
+            const on = appearance.accent === a.id;
+            return (
+              <button
+                key={a.id}
+                role="radio"
+                aria-checked={on}
+                aria-label={a.label}
+                title={a.label}
+                data-testid={`theme-accent-${a.id}`}
+                onClick={() => updateAppearance({ accent: a.id })}
+                className={`h-9 w-9 rounded-full border-2 transition-all ${on ? 'border-zinc-100 scale-110' : 'border-transparent hover:scale-105'}`}
+                style={{ backgroundColor: a.scale[500] }}
+              />
+            );
+          })}
+        </div>
+      </Field>
+
+      <p className="text-[13px] text-zinc-500 leading-relaxed">
+        터미널 색상은 <span className="text-zinc-300">터미널 모양</span> 탭에서 따로 고릅니다.
+        이 브라우저에만 저장되며, 다른 기기에서 접속하면 그 기기에서 다시 고르면 됩니다.
+      </p>
+    </div>
+  );
+}
+
 function TerminalSettings() {
-  const { terminal, updateTerminal, resetTerminal } = useSettingsStore();
+  const { terminal, updateTerminal, resetTerminal, appearance, updateAppearance, resolvedTheme } = useSettingsStore();
+  const preview = resolveTerminalTheme(appearance.terminalTheme, resolvedTheme);
 
   return (
     <div className="max-w-md space-y-5">
+      <Field label="색상 테마">
+        <select
+          value={appearance.terminalTheme}
+          onChange={(e) => updateAppearance({ terminalTheme: e.target.value as TerminalThemeId })}
+          data-testid="terminal-theme-select"
+          className="w-full h-8 px-2 rounded-md bg-zinc-800 border border-zinc-700 text-zinc-200 text-[13px] outline-none focus:border-zinc-500"
+        >
+          <option value="auto">화면 테마 따라가기</option>
+          {Object.entries(TERMINAL_PRESETS).map(([id, p]) => (
+            <option key={id} value={id}>{p.label}</option>
+          ))}
+        </select>
+        {resolvedTheme === 'light' || TERMINAL_PRESETS[appearance.terminalTheme as keyof typeof TERMINAL_PRESETS]?.light ? (
+          <p className="mt-1.5 text-[12px] text-zinc-500">
+            밝은 배경에서 Claude Code 글자가 흐리면 터미널에서 <code className="text-zinc-300">/theme</code>으로 Claude Code 쪽 테마도 라이트로 바꿔 주세요.
+          </p>
+        ) : null}
+      </Field>
+
       <Field label="글꼴">
         <select
           value={terminal.fontFamily}
@@ -259,19 +349,26 @@ function TerminalSettings() {
       </Field>
 
       {/* Preview */}
-      <div className="rounded-lg bg-[#0c0c0e] border border-zinc-800 p-3 overflow-hidden">
-        <div className="text-[12px] text-zinc-600 mb-2">미리보기</div>
+      <div className="rounded-lg border border-zinc-700 p-3 overflow-hidden" style={{ backgroundColor: preview.background }} data-testid="terminal-preview">
+        <div className="text-[12px] mb-2" style={{ color: preview.brightBlack }}>미리보기</div>
         <div
           style={{
             fontFamily: terminal.fontFamily,
             fontSize: `${terminal.fontSize}px`,
             lineHeight: terminal.lineHeight,
             whiteSpace: 'pre',
+            color: preview.foreground,
           }}
-          className="text-zinc-300"
         >
-          <span className="text-emerald-400">claude</span> <span className="text-zinc-500">&gt;</span> 안녕하세요!{'\n'}
-          <span className="text-blue-400">const</span> result = <span className="text-amber-400">42</span>;
+          <span style={{ color: preview.green }}>claude</span> <span style={{ color: preview.brightBlack }}>&gt;</span> 안녕하세요!{'\n'}
+          <span style={{ color: preview.blue }}>const</span> result = <span style={{ color: preview.yellow }}>42</span>;{'\n'}
+          <span style={{ color: preview.red }}>error</span> <span style={{ color: preview.magenta }}>warn</span> <span style={{ color: preview.cyan }}>info</span>
+        </div>
+        <div className="flex gap-1 mt-3">
+          {([preview.black, preview.red, preview.green, preview.yellow, preview.blue, preview.magenta, preview.cyan, preview.white,
+            preview.brightBlack, preview.brightRed, preview.brightGreen, preview.brightYellow, preview.brightBlue, preview.brightMagenta, preview.brightCyan, preview.brightWhite] as string[]).map((c, i) => (
+            <span key={i} className="h-3 flex-1 rounded-sm border border-white/10" style={{ backgroundColor: c }} />
+          ))}
         </div>
       </div>
 
@@ -710,11 +807,10 @@ function LoginTerminal({ onReady, onDone }: {
       lineHeight: 1.4,
       rows: 16,
       cols: 80,
-      theme: {
-        background: '#18181b',
-        foreground: '#d4d4d8',
-        cursor: '#a78bfa',
-      },
+      theme: resolveTerminalTheme(
+        useSettingsStore.getState().appearance.terminalTheme,
+        useSettingsStore.getState().resolvedTheme,
+      ),
       scrollback: 500,
     });
     const fit = new FitAddon();
