@@ -81,3 +81,20 @@ export function writeTranscript(rootPath: string, sessionId: string, prompt: str
   fs.writeFileSync(path.join(dir, `${sessionId}.jsonl`),
     JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: prompt } }) + '\n');
 }
+
+const MENU_OF: Record<string, '운영' | '하네스'> = {
+  '대시보드': '운영', '시스템': '운영', '오류 이슈': '운영', '개발 서버·포트': '운영', '헬스체크': '운영', 'Git 현황': '운영',
+  '내 하네스': '하네스', '제안함': '하네스', '하네스 점검': '하네스',
+};
+
+/** Open a screen under a sidebar menu: click the menu (운영 / 하네스), then its tab. */
+export async function openScreen(page: Page, tab: keyof typeof MENU_OF & string): Promise<void> {
+  const menu = MENU_OF[tab];
+  if (!menu) throw new Error(`unknown screen: ${tab}`);
+  // Accessible names may end with a badge count ("하네스 4", "제안함 4")
+  const withBadge = (label: string) => new RegExp('^' + label + '( \\d+)?$');
+  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: withBadge(menu) }).click();
+  const tabEl = page.getByRole('tablist', { name: `${menu} 메뉴` }).getByRole('tab', { name: withBadge(tab) });
+  await tabEl.click();
+  await expect(tabEl).toHaveAttribute('aria-selected', 'true');
+}

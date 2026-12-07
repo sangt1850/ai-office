@@ -108,6 +108,10 @@ test('terminal: type, new tab, rename, close, exit by Ctrl-C', async ({ page, re
   await page.getByTestId('terminal-tab-2').hover();
   await page.getByRole('button', { name: 'api 작업 닫기' }).click();
   await expect(page.getByTestId('terminal-tab-2')).toBeHidden();
+  // a late status message for the closed terminal must not bring the tab back (it used to flicker back and vanish again)
+  await page.waitForTimeout(3000);
+  await expect(page.getByTestId('terminal-tab-2')).toBeHidden();
+  await expect(page.locator('[data-testid^="terminal-tab-"]')).toHaveCount(1);
   await expect.poll(async () => (await terminals(request, p.id)).length, { timeout: 8000 }).toBe(1);
 
   // Ctrl-C twice exits the CLI → tab disappears, empty state shows

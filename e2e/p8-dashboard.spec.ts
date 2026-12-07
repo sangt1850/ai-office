@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { API, createProject, deleteAllProjects } from './helpers';
+import { API, createProject, deleteAllProjects, openScreen } from './helpers';
 
 test.beforeAll(async ({ request }) => {
   await deleteAllProjects(request);
@@ -16,7 +16,7 @@ test('dashboard: host cards, project table, top processes, sidebar metrics', asy
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: '사이드바' });
   await expect(nav.getByTestId('sidebar-metrics')).toContainText('CPU');
-  await nav.getByRole('button', { name: '대시보드' }).click();
+  await openScreen(page, '대시보드');
   const dash = page.getByTestId('dashboard');
   await expect(dash.getByRole('heading', { name: '대시보드' })).toBeVisible();
   await expect(dash.getByTestId('card-cpu')).toContainText('%');
@@ -44,7 +44,7 @@ test('system: trends, process search and sort, disks, folder sizes, alert rules'
   fs.mkdirSync(path.join(p.rootPath, 'web', 'node_modules', 'pkg'), { recursive: true });
   fs.writeFileSync(path.join(p.rootPath, 'web', 'node_modules', 'pkg', 'index.js'), 'x'.repeat(20_000));
   await page.goto('/');
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '시스템' }).click();
+  await openScreen(page, '시스템');
   const sys = page.getByTestId('system-view');
 
   // Trends: 24h range explains when minute data is missing
@@ -88,7 +88,7 @@ test('system: trends, process search and sort, disks, folder sizes, alert rules'
   await toast.getByRole('button', { name: '보기' }).click();
   await expect(page.getByTestId('alerts')).toContainText('메모리');
 
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '시스템' }).click();
+  await openScreen(page, '시스템');
   await sys.getByRole('tab', { name: '경고 기준' }).click();
   await sys.getByLabel('메모리 사용률').fill('90');
   await sys.getByLabel('메모리 지속 시간').fill('2');

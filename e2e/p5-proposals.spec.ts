@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CLAUDE_CFG, ROOT, createProject, deleteAllProjects } from './helpers';
+import { CLAUDE_CFG, ROOT, createProject, deleteAllProjects, openScreen } from './helpers';
 
 test.beforeAll(async ({ request }) => { await deleteAllProjects(request); });
 
@@ -25,7 +25,7 @@ test('proposals: scan, badges, evidence link, chat draft, approve, reject, hook 
   await createProject(request, '조용한프로젝트');
 
   await page.goto('/');
-  await page.getByRole('button', { name: /제안함/ }).click();
+  await openScreen(page, '제안함');
   await expect(page.getByRole('heading', { name: '제안함' })).toBeVisible();
   await expect(page.getByTestId('proposal-item')).toHaveCount(4);
   await expect(page.getByTestId('nav-badge-proposals')).toHaveText('4');
@@ -41,7 +41,7 @@ test('proposals: scan, badges, evidence link, chat draft, approve, reject, hook 
   await page.getByRole('button', { name: '기록 보기' }).first().click();
   await expect(page.getByRole('tab', { name: '실행기록' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('run-title')).toHaveText('회원 탈퇴 기능 추가해줘');
-  await page.getByRole('button', { name: /제안함/ }).click();
+  await openScreen(page, '제안함');
   await page.getByTestId('proposal-item').filter({ hasText: 'npm 사용으로 실패 반복' }).click();
 
   // refine via chat (fake model appends a line) → custom draft
@@ -112,7 +112,7 @@ test('proposals empty state', async ({ page, request }) => {
   await deleteAllProjects(request);
   await createProject(request, '깨끗함');
   await page.goto('/');
-  await page.getByRole('button', { name: /제안함/ }).click();
+  await openScreen(page, '제안함');
   await expect(page.getByText('열린 제안이 없습니다. 실수가 반복되면 여기에 쌓입니다.')).toBeVisible();
 });
 
@@ -136,7 +136,7 @@ test('a crashing hook (script gone) shows up as a proposal and is removed from t
 
   try {
     await page.goto('/');
-    await page.getByRole('button', { name: /제안함/ }).click();
+    await openScreen(page, '제안함');
     const item = page.getByTestId('proposal-item').filter({ hasText: '훅 스크립트가 없어 매번 실패' });
     await expect(item).toHaveCount(1);
     await expect(item).toContainText('훅 삭제');
@@ -149,7 +149,7 @@ test('a crashing hook (script gone) shows up as a proposal and is removed from t
     // the run timeline shows the crash too
     await page.getByRole('button', { name: '기록 보기' }).first().click();
     await expect(page.getByText(/PreToolUse 훅 실패/).first()).toBeVisible();
-    await page.getByRole('button', { name: /제안함/ }).click();
+    await openScreen(page, '제안함');
     await page.getByTestId('proposal-item').filter({ hasText: '훅 스크립트가 없어 매번 실패' }).click();
 
     await page.getByRole('button', { name: '승인하고 적용' }).click();

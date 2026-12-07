@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { API, createProject, deleteAllProjects } from './helpers';
+import { API, createProject, deleteAllProjects, openScreen } from './helpers';
 
 test.beforeAll(async ({ request }) => {
   await deleteAllProjects(request);

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { API, createProject, deleteAllProjects, makeProjectDir } from './helpers';
+import { API, createProject, deleteAllProjects, makeProjectDir, openScreen } from './helpers';
 
 const GIT_ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, env: GIT_ENV, stdio: 'pipe' });
@@ -38,7 +38,7 @@ test('health checks: suggestion, up, down alert, recovery, pause, edit, delete, 
   await request.post(`${API}/api/ops/devservers`, { data: { projectId: proj.id, name: 'api', cwd: '.', command: 'x', port } });
 
   await page.goto('/');
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '헬스체크' }).click();
+  await openScreen(page, '헬스체크');
   const view = page.getByTestId('probes-view');
   await view.getByTestId('probe-suggestions').getByRole('button', { name: new RegExp(`api · http://127.0.0.1:${port}/actuator/health`) }).click();
   const form = view.getByTestId('probe-form');
@@ -62,7 +62,7 @@ test('health checks: suggestion, up, down alert, recovery, pause, edit, delete, 
   await expect(page.getByTestId('toast').filter({ hasText: '운영 경고' })).toContainText('헬스체크 api 다운');
 
   // Dashboard shows the down state
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '대시보드' }).click();
+  await openScreen(page, '대시보드');
   await expect(page.getByTestId('dash-probes')).toContainText('다운 1');
   await expect(page.getByTestId('alerts')).toContainText('헬스체크 api 다운');
   await page.getByTestId('dash-probes').click();
@@ -111,7 +111,7 @@ test('git overview: root and nested repos, changes, filter, only-dirty, fetch, d
   await createProject(request, '깃프로젝트', { dir: root });
 
   await page.goto('/');
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: 'Git 현황' }).click();
+  await openScreen(page, 'Git 현황');
   const view = page.getByTestId('git-view');
   const rows = view.getByTestId('git-row');
   await expect(rows).toHaveCount(2);
@@ -143,7 +143,7 @@ test('git overview: root and nested repos, changes, filter, only-dirty, fetch, d
   await view.getByRole('button', { name: '새로고침' }).click();
   await expect(rows.filter({ hasText: '정리' }).getByTestId('git-changes')).toContainText('깨끗함');
 
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '대시보드' }).click();
+  await openScreen(page, '대시보드');
   await expect(page.getByTestId('dash-git')).toContainText('main');
   await expect(page.getByTestId('dash-git')).toContainText('↑2');
   await expect(page.getByTestId('dash-git')).toContainText('저장소 2');

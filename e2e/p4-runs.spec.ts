@@ -35,7 +35,7 @@ test('runs tab: weekly stats, session detail, time bar, filters, tool detail', a
 
   const timeline = page.getByTestId('run-timeline');
   await expect(timeline).toContainText('사용자: 회원 탈퇴 기능 추가해줘');
-  await expect(timeline).toContainText('사용자: 아니 그거 말고 pnpm 써');
+  await expect(timeline).toContainText('사용자: 그거 말고 pnpm 써');
   await expect(timeline).toContainText('권한 규칙으로 거부');
   await expect(timeline).toContainText('대화 압축');
   await expect(timeline).toContainText('Stop 훅이 종료를 막음');

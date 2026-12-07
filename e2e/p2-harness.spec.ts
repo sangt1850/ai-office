@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { API, CLAUDE_CFG, createProject, deleteAllProjects, xterm } from './helpers';
+import { API, CLAUDE_CFG, createProject, deleteAllProjects, xterm, openScreen } from './helpers';
 
 test.beforeAll(async ({ request }) => { await deleteAllProjects(request); });
 
@@ -329,7 +329,7 @@ test('history: list, diff, revert', async ({ page, request }) => {
 test('내 하네스: global CLAUDE.md, skills and settings live in the account config dir; no agents menu', async ({ page, request }) => {
   await createProject(request, '전역테스트');
   await page.goto('/');
-  await page.getByRole('button', { name: '내 하네스' }).click();
+  await openScreen(page, '내 하네스');
   await expect(page.getByRole('heading', { name: '내 하네스' })).toBeVisible();
   await expect(page.getByTestId('global-desc')).toContainText('claude-config');
   const editor = page.getByTestId('memory-editor');

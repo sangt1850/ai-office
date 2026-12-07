@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { api } from '../api/client';
 import { useAppStore, type AppView } from '../stores/app';
+import { NAV_GROUPS, groupOf, useNavCounts, type NavGroup } from '../lib/nav';
 import { onWsMessage } from '../lib/ws';
 import { useStatuses, projectState, stateLabel, dotClass, textClass } from '../lib/status-store';
 import type { Project, DoctorCheck } from '@ai-office/shared';
@@ -19,27 +20,14 @@ export interface NavItem {
 }
 
 export function Sidebar({ doctor, onAddProject }: Props) {
-  const { currentProjectId, currentView, sidebarCollapsed, setProject, setCurrentView, toggleSidebar } = useAppStore();
+  const { currentProjectId, currentView, sidebarCollapsed, setProject, setCurrentView, openGroup, toggleSidebar } = useAppStore();
   const [projects, setProjects] = useState<Project[]>([]);
   const [contextMenu, setContextMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const statuses = useStatuses();
   const sample = useLiveSample();
-  const [proposals, setProposals] = useState<Record<string, number>>({});
-  useEffect(() => {
-    const loadCounts = () => api<Record<string, number>>('/api/ratchet/summary').then(setProposals).catch(() => {});
-    loadCounts();
-    return onWsMessage((m) => { if (m.type === 'ratchet.changed') loadCounts(); });
-  }, []);
-  const proposalTotal = Object.values(proposals).reduce((a, b) => a + b, 0);
-  const [issueCounts, setIssueCounts] = useState<Record<string, { open: number; new24h: number; regressed: number }>>({});
-  useEffect(() => {
-    const loadIssues = () => api<{ byProject: Record<string, { open: number; new24h: number; regressed: number }> }>('/api/ops/issues/summary').then((r) => setIssueCounts(r.byProject)).catch(() => {});
-    loadIssues();
-    return onWsMessage((m) => { if (m.type === 'ops.issues' || m.type.startsWith('project.')) loadIssues(); });
-  }, []);
-  const openIssueTotal = Object.values(issueCounts).reduce((a, b) => a + b.open, 0);
+  const { proposals, issues: issueCounts, badge } = useNavCounts();
 
   const load = useCallback(() => {
     api<Project[]>('/api/projects').then(setProjects).catch(() => {});
@@ -63,12 +51,12 @@ export function Sidebar({ doctor, onAddProject }: Props) {
   }
 
   const collapsed = sidebarCollapsed;
-  const navButton = (view: AppView, label: string, icon: string, badge = 0) => {
-    const active = currentView === view;
+  const activeGroup = groupOf(currentView);
+  const navButton = (key: string, label: string, icon: string, active: boolean, onClick: () => void, badge = 0) => {
     return (
       <button
-        key={view}
-        onClick={() => setCurrentView(view)}
+        key={key}
+        onClick={onClick}
         title={label}
         aria-current={active ? 'page' : undefined}
         className={`w-full flex items-center h-9 rounded-md transition-colors text-[14px]
@@ -77,7 +65,7 @@ export function Sidebar({ doctor, onAddProject }: Props) {
       >
         <span className="text-[15px] leading-none w-4 text-center" aria-hidden="true">{icon}</span>
         {!collapsed && <span className="flex-1">{label}</span>}
-        {!collapsed && badge > 0 && <span className="text-[11px] bg-blue-900 text-blue-100 rounded-full px-1.5" data-testid={`nav-badge-${view}`}>{badge}</span>}
+        {!collapsed && badge > 0 && <span className="text-[11px] bg-blue-900 text-blue-100 rounded-full px-1.5" data-testid={`nav-badge-${key}`}>{badge}</span>}
       </button>
     );
   };
@@ -189,20 +177,13 @@ export function Sidebar({ doctor, onAddProject }: Props) {
         {collapsed && (
           <button onClick={onAddProject} title="프로젝트 추가" aria-label="프로젝트 추가" className="w-full flex items-center justify-center h-9 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 text-[16px]">+</button>
         )}
-        {!collapsed && <div className="px-3 pt-2 pb-0.5 text-[11px] font-semibold text-zinc-600 tracking-wider">운영</div>}
-        {navButton('dashboard', '대시보드', '▦')}
-        {navButton('system', '시스템', '◔')}
-        {navButton('issues', '오류 이슈', '⚠', openIssueTotal)}
-        {navButton('devservers', '개발 서버·포트', '▶')}
-        {navButton('probes', '헬스체크', '♥')}
-        {navButton('git', 'Git 현황', '⎇')}
-        {!collapsed && <div className="px-3 pt-2 pb-0.5 text-[11px] font-semibold text-zinc-600 tracking-wider">하네스</div>}
         {collapsed && <div className="mx-2 my-1 border-t border-zinc-800" />}
-        {navButton('global', '내 하네스', '◎')}
-        {navButton('proposals', '제안함', '✦', proposalTotal)}
-        {navButton('health', '하네스 점검', '✓')}
-        {collapsed && <div className="mx-2 my-1 border-t border-zinc-800" />}
-        {navButton('settings', '설정', '⚙')}
+        {(Object.keys(NAV_GROUPS) as NavGroup[]).map((g) => {
+          const group = NAV_GROUPS[g];
+          const count = group.tabs.reduce((n, t) => n + (badge[t.view] ?? 0), 0);
+          return navButton(g, group.label, group.icon, activeGroup === g, () => openGroup(g), count);
+        })}
+        {navButton('settings', '설정', '⚙', currentView === 'settings', () => setCurrentView('settings'))}
       </div>
 
       <div className="mx-3 border-t border-zinc-800" />

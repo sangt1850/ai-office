@@ -5,6 +5,7 @@ import '@xterm/xterm/css/xterm.css';
 import { useSettingsStore } from '../stores/settings';
 import { api } from '../api/client';
 import { onWsMessage, onWsOpen, wsSend } from '../lib/ws';
+import { resolveTerminalTheme } from '../lib/themes';
 
 interface Props {
   ptyId: string;
@@ -18,31 +19,6 @@ function sendInput(ptyId: string, data: string): void {
   wsSend({ type: 'pty.input', ptyId, data });
 }
 
-const TERMINAL_THEME = {
-  background: '#0c0c0e',
-  foreground: '#d4d4d8',
-  cursor: '#a78bfa',
-  cursorAccent: '#0c0c0e',
-  selectionBackground: '#7c3aed30',
-  selectionForeground: '#f4f4f5',
-  black: '#27272a',
-  red: '#f87171',
-  green: '#4ade80',
-  yellow: '#fbbf24',
-  blue: '#60a5fa',
-  magenta: '#c084fc',
-  cyan: '#22d3ee',
-  white: '#d4d4d8',
-  brightBlack: '#52525b',
-  brightRed: '#fca5a5',
-  brightGreen: '#86efac',
-  brightYellow: '#fde68a',
-  brightBlue: '#93c5fd',
-  brightMagenta: '#d8b4fe',
-  brightCyan: '#67e8f9',
-  brightWhite: '#fafafa',
-};
-
 export function Terminal({ ptyId, projectId, visible }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm | null>(null);
@@ -52,6 +28,11 @@ export function Terminal({ ptyId, projectId, visible }: Props) {
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const settings = useSettingsStore((s) => s.terminal);
+  const terminalThemeId = useSettingsStore((s) => s.appearance.terminalTheme);
+  const appTheme = useSettingsStore((s) => s.resolvedTheme);
+  const termTheme = resolveTerminalTheme(terminalThemeId, appTheme);
+  const termThemeRef = useRef(termTheme);
+  termThemeRef.current = termTheme;
   // Last size sent to the pty; resize only when it actually changes (each resize makes claude redraw)
   const sentSizeRef = useRef<{ cols: number; rows: number } | null>(null);
 
@@ -85,7 +66,7 @@ export function Terminal({ ptyId, projectId, visible }: Props) {
       fontWeightBold: '600',
       lineHeight: settings.lineHeight,
       letterSpacing: 0.3,
-      theme: TERMINAL_THEME,
+      theme: termThemeRef.current,
       scrollback: settings.scrollback,
       allowProposedApi: true,
     });
@@ -116,6 +97,8 @@ export function Terminal({ ptyId, projectId, visible }: Props) {
 
       // Ctrl+V → paste (image or text)
       if (ctrl && e.key === 'v') {
+        // Block the browser's native paste event; otherwise xterm also receives it and the text is sent twice
+        e.preventDefault();
         navigator.clipboard.read().then(async (items) => {
           for (const item of items) {
             // Check for image first
@@ -142,14 +125,14 @@ export function Terminal({ ptyId, projectId, visible }: Props) {
             if (item.types.includes('text/plain')) {
               const blob = await item.getType('text/plain');
               const text = await blob.text();
-              if (text) sendInput(ptyIdRef.current, text);
+              if (text) term.paste(text);
               return;
             }
           }
         }).catch(() => {
           // Fallback for browsers that don't support clipboard.read()
           navigator.clipboard.readText().then((text) => {
-            if (text) sendInput(ptyIdRef.current, text);
+            if (text) term.paste(text);
           }).catch(() => {});
         });
         return false;
@@ -213,6 +196,12 @@ export function Terminal({ ptyId, projectId, visible }: Props) {
     }
   }, [settings]);
 
+  // Terminal color theme changes apply live (no resize needed)
+  useEffect(() => {
+    const term = termRef.current;
+    if (term) term.options.theme = termTheme;
+  }, [termTheme]);
+
   // Re-fit + sync pty size when tab becomes visible again
   useEffect(() => {
     if (visible && fitRef.current && termRef.current) {
@@ -232,7 +221,7 @@ export function Terminal({ ptyId, projectId, visible }: Props) {
   return (
     <div
       className="h-full w-full p-2"
-      style={{ display: visible ? 'block' : 'none' }}
+      style={{ display: visible ? 'block' : 'none', backgroundColor: termTheme.background }}
     >
       <div ref={containerRef} className="h-full w-full" />
     </div>

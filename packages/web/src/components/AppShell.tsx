@@ -18,6 +18,8 @@ import type { DoctorCheck } from '@ai-office/shared';
 import { Banner } from './Banner';
 import { useAuthStore } from '../lib/auth';
 import { api } from '../api/client';
+import { NAV_GROUPS, groupOf, useNavCounts, type NavGroup } from '../lib/nav';
+import type { AppView } from '../stores/app';
 
 interface Props {
   doctor: { ok: boolean; checks: DoctorCheck[] } | null;
@@ -53,24 +55,8 @@ export function AppShell({ doctor }: Props) {
         <RemoteBanner />
         {currentView === 'settings' ? (
           <SettingsView />
-        ) : currentView === 'global' ? (
-          <GlobalView />
-        ) : currentView === 'proposals' ? (
-          <ProposalsView />
-        ) : currentView === 'health' ? (
-          <HealthView />
-        ) : currentView === 'dashboard' ? (
-          <DashboardView />
-        ) : currentView === 'system' ? (
-          <SystemView />
-        ) : currentView === 'devservers' ? (
-          <DevServersView />
-        ) : currentView === 'probes' ? (
-          <ProbesView />
-        ) : currentView === 'git' ? (
-          <GitView />
-        ) : currentView === 'issues' ? (
-          <IssuesView />
+        ) : groupOf(currentView) ? (
+          <GroupScreen group={groupOf(currentView)!} view={currentView} />
         ) : currentProjectId ? (
           <ProjectView projectId={currentProjectId} />
         ) : (
@@ -97,6 +83,50 @@ function RemoteBanner() {
       원격 접속 중 ({status.ip}{status.username ? ` · ${status.username}` : ''}).
       {insecure && ' 암호화되지 않은 http 연결입니다. 집 밖에서는 Tailscale이나 HTTPS 리버스 프록시로 접속하세요.'}
     </Banner>
+  );
+}
+
+const GROUP_SCREENS: Partial<Record<AppView, () => React.JSX.Element>> = {
+  dashboard: DashboardView,
+  system: SystemView,
+  issues: IssuesView,
+  devservers: DevServersView,
+  probes: ProbesView,
+  git: GitView,
+  global: GlobalView,
+  proposals: ProposalsView,
+  health: HealthView,
+};
+
+/** A sidebar menu (운영, 하네스): a tab bar over the selected screen. */
+function GroupScreen({ group, view }: { group: NavGroup; view: AppView }) {
+  const setCurrentView = useAppStore((s) => s.setCurrentView);
+  const { badge } = useNavCounts();
+  const def = NAV_GROUPS[group];
+  const Screen = GROUP_SCREENS[view];
+  return (
+    <div className="flex-1 min-h-0 flex flex-col bg-zinc-900">
+      <div role="tablist" aria-label={`${def.label} 메뉴`} className="flex items-end h-10 px-4 bg-zinc-800 border-b border-zinc-700 shrink-0 gap-1 overflow-x-auto">
+        {def.tabs.map((t) => {
+          const count = badge[t.view] ?? 0;
+          return (
+            <button
+              key={t.view}
+              role="tab"
+              aria-selected={t.view === view}
+              onClick={() => setCurrentView(t.view)}
+              data-testid={`tab-${t.view}`}
+              className={`flex items-center gap-1.5 px-3 h-full text-[14px] font-medium border-b-2 whitespace-nowrap ${t.view === view ? 'text-zinc-100 border-blue-500' : 'text-zinc-400 hover:text-zinc-200 border-transparent'}`}
+            >
+              <span aria-hidden="true" className="text-[13px]">{t.icon}</span>
+              {t.label}
+              {count > 0 && <span className="text-[11px] bg-blue-900 text-blue-100 rounded-full px-1.5" data-testid={`nav-badge-${t.view}`}>{count}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex-1 min-h-0 flex flex-col">{Screen && <Screen />}</div>
+    </div>
   );
 }
 

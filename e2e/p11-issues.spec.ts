@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, createProject, deleteAllProjects } from './helpers';
+import { ROOT, createProject, deleteAllProjects, openScreen } from './helpers';
 
 const FIX = path.join(ROOT, 'fixtures', 'logs');
 
@@ -19,7 +19,7 @@ test('error issues: caution banner, log sources, grouping, filters, preview & ma
 
   await page.addInitScript(() => { try { localStorage.removeItem('aio.issues.bannerClosed'); } catch { /* ignore */ } });
   await page.goto('/');
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '오류 이슈' }).click();
+  await openScreen(page, '오류 이슈');
   const view = page.getByTestId('issues-view');
 
   // Caution banner: close and bring back
@@ -108,7 +108,7 @@ test('error issues: caution banner, log sources, grouping, filters, preview & ma
 
   // Sidebar and dashboard badges
   await expect(page.getByTestId('project-issues-크롬')).toContainText('오류 5');
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '대시보드' }).click();
+  await openScreen(page, '대시보드');
   await expect(page.getByTestId('dash-issues')).toContainText('열림 5');
   await page.getByTestId('dash-issues').click();
   await expect(view).toBeVisible();

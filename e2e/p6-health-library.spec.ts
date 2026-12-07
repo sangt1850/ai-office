@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { API, CLAUDE_CFG, ROOT, createProject, deleteAllProjects } from './helpers';
+import { API, CLAUDE_CFG, ROOT, createProject, deleteAllProjects, openScreen } from './helpers';
 
 test.beforeAll(async ({ request }) => {
   await deleteAllProjects(request);
@@ -35,7 +35,7 @@ test('health: findings, Claude conflicts, propose bloat/unused, promote to globa
   await request.post(`${API}/api/harness/write`, { data: { projectId: a.id, key: pv.key, text: pv.after, expectedHash: pv.hash, reason: 'guard on' } });
 
   await page.goto('/');
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '하네스 점검' }).click();
+  await openScreen(page, '하네스 점검');
   await expect(page.getByRole('heading', { name: '하네스 점검' })).toBeVisible();
   const items = page.getByTestId('health-item');
   await expect(items).toHaveCount(4);
@@ -76,7 +76,7 @@ test('health: findings, Claude conflicts, propose bloat/unused, promote to globa
   await expect.poll(() => fs.existsSync(path.join(a.rootPath, '.claude', 'skills', 'reviewer', 'SKILL.md'))).toBe(false);
 
   // bloat → proposal → edit via chat → apply
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '하네스 점검' }).click();
+  await openScreen(page, '하네스 점검');
   await items.filter({ hasText: '비대화' }).getByRole('button', { name: '제안 만들기' }).click();
   await page.getByTestId('proposal-item').filter({ hasText: 'CLAUDE.md 줄이기' }).click();
   await expect(page.getByRole('button', { name: '승인하고 적용' })).toBeDisabled();
@@ -106,7 +106,7 @@ test('library: save skill from editor, add rule, copy into another project, dele
   await page.getByRole('button', { name: '라이브러리에 저장' }).click();
   await expect(page.getByRole('alert')).toContainText('같은 이름');
 
-  await page.getByRole('button', { name: '내 하네스' }).click();
+  await openScreen(page, '내 하네스');
   await page.getByTestId('global-nav-library').click();
   await expect(page.getByTestId('library-item')).toHaveCount(1);
   await page.getByLabel('규칙 이름').fill('commit-en');

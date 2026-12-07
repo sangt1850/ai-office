@@ -1,6 +1,7 @@
 import { create } from 'zustand';
+import { groupOf, type NavGroup } from '../lib/nav';
 
-export type ProjectTab = 'terminal' | 'harness' | 'runs';
+export type ProjectTab = 'terminal' | 'harness' | 'runs' | 'servers' | 'git';
 export type AppView = 'project' | 'settings' | 'global' | 'proposals' | 'health'
   | 'dashboard' | 'system' | 'devservers' | 'probes' | 'git' | 'issues';
 export type HarnessSection = 'overview' | 'memory' | 'skills' | 'settings' | 'hooks' | 'history' | 'bootstrap';
@@ -21,6 +22,9 @@ interface AppState {
   openHarness(section: HarnessSection, focus?: string | null): void;
   setProject(id: string | null): void;
   setCurrentView(view: AppView): void;
+  /** Last tab opened in each sidebar menu, so reopening a menu returns to it */
+  groupView: Record<NavGroup, AppView>;
+  openGroup(group: NavGroup): void;
   setActiveTab(tab: ProjectTab): void;
   toggleSidebar(): void;
   setActiveTerminal(projectId: string, ptyId: string | null): void;
@@ -29,6 +33,11 @@ interface AppState {
   /** Issue to select / project to filter when opening the error issues screen */
   issuesFocus: { issueId?: number; projectId?: string } | null;
   openIssues(focus?: { issueId?: number; projectId?: string } | null): void;
+  /** Repository shown in each project's Git tab (absolute path; UI state only). */
+  gitRepo: Record<string, string>;
+  setGitRepo(projectId: string, repoPath: string): void;
+  /** Open a project's Git tab on one repository. */
+  openGit(projectId: string, repoPath?: string): void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -43,7 +52,12 @@ export const useAppStore = create<AppState>((set) => ({
   harnessFocus: null,
   openHarness: (section, focus = null) => set({ currentView: 'project', activeTab: 'harness', harnessSection: section, harnessFocus: focus }),
   setProject: (id) => set({ currentProjectId: id, currentView: 'project' }),
-  setCurrentView: (view) => set({ currentView: view }),
+  setCurrentView: (view) => set((s) => {
+    const g = groupOf(view);
+    return g ? { currentView: view, groupView: { ...s.groupView, [g]: view } } : { currentView: view };
+  }),
+  groupView: { ops: 'dashboard', harness: 'global' },
+  openGroup: (group) => set((s) => ({ currentView: s.groupView[group] })),
   setActiveTab: (tab) => set({ activeTab: tab }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setActiveTerminal: (projectId, ptyId) =>
@@ -54,7 +68,15 @@ export const useAppStore = create<AppState>((set) => ({
       return { activeTerminal: next };
     }),
   issuesFocus: null,
-  openIssues: (focus = null) => set({ currentView: 'issues', issuesFocus: focus }),
+  openIssues: (focus = null) => set((s) => ({ currentView: 'issues', issuesFocus: focus, groupView: { ...s.groupView, ops: 'issues' } })),
+  gitRepo: {},
+  setGitRepo: (projectId, repoPath) => set((s) => ({ gitRepo: { ...s.gitRepo, [projectId]: repoPath } })),
+  openGit: (projectId, repoPath) => set((s) => ({
+    currentProjectId: projectId,
+    currentView: 'project',
+    activeTab: 'git',
+    gitRepo: repoPath ? { ...s.gitRepo, [projectId]: repoPath } : s.gitRepo,
+  })),
   openTerminal: (projectId, ptyId) =>
     set((s) => ({
       currentProjectId: projectId,

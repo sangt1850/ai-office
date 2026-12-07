@@ -26,11 +26,14 @@ export function TerminalPanel({ projectId }: Props) {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const creatingRef = useRef(false);
+  /** Tabs the user closed: late status messages for them must not bring the tab back. */
+  const closedRef = useRef(new Set<string>());
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [wsReady, setWsReady] = useState(isWsOpen());
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [showResume, setShowResume] = useState(false);
+  const [menu, setMenu] = useState<{ tab: Tab; x: number; y: number } | null>(null);
   const activeId = useAppStore((s) => s.activeTerminal[projectId] ?? null);
   const setActiveTerminal = useAppStore((s) => s.setActiveTerminal);
   const statuses = useStatuses();
@@ -94,7 +97,7 @@ export function TerminalPanel({ projectId }: Props) {
       });
     } else if (msg.type === 'terminal.status') {
       const s = msg['status'] as { ptyId: string; projectId: string; index: number; label: string };
-      if (s.projectId !== projectId) return;
+      if (s.projectId !== projectId || closedRef.current.has(s.ptyId)) return;
       setTabs((prev) => {
         const i = prev.findIndex((t) => t.ptyId === s.ptyId);
         if (i === -1) return [...prev, { ptyId: s.ptyId, index: s.index, label: s.label }].sort((a, b) => a.index - b.index);
@@ -121,6 +124,7 @@ export function TerminalPanel({ projectId }: Props) {
   }, [activeId, activeStatus]);
 
   const closeTab = useCallback((ptyId: string) => {
+    closedRef.current.add(ptyId);
     setTabs((prev) => {
       const next = prev.filter((t) => t.ptyId !== ptyId);
       const cur = useAppStore.getState().activeTerminal[projectId];
@@ -129,6 +133,25 @@ export function TerminalPanel({ projectId }: Props) {
     });
     api(`/api/terminals/${ptyId}`, { method: 'DELETE' }).catch(() => {});
   }, [projectId, setActiveId]);
+
+  const switchAccount = useCallback(async (tab: Tab, account: Account) => {
+    setMenu(null);
+    if (!window.confirm(`"${tab.label}" 터미널을 닫고, 같은 세션을 "${account.name}" 계정으로 이어서 엽니다.\n진행 중인 작업이 있으면 중단됩니다. 계속할까요?`)) return;
+    setError(null);
+    setCreating(true);
+    try {
+      const result = await api<Tab>(`/api/terminals/${tab.ptyId}/switch-account`, {
+        method: 'POST',
+        body: JSON.stringify({ accountId: account.id, cols: 120, rows: 30 }),
+      });
+      setTabs((prev) => (prev.some((t) => t.ptyId === result.ptyId) ? prev : [...prev, result]));
+      setActiveId(result.ptyId);
+    } catch (err) {
+      setError(`계정 전환 실패: ${errorText(err)}`);
+    } finally {
+      setCreating(false);
+    }
+  }, [setActiveId]);
 
   const startRename = useCallback((tab: Tab) => {
     setRenaming(tab.ptyId);
@@ -145,7 +168,7 @@ export function TerminalPanel({ projectId }: Props) {
   }, [renameValue]);
 
   return (
-    <div className="flex flex-col h-full bg-[#0c0c0e]">
+    <div className="flex flex-col h-full bg-[var(--term-bg)]">
       <div className="flex items-center h-10 shrink-0 bg-zinc-800 border-b border-zinc-700 overflow-x-auto" role="tablist" aria-label="터미널">
         <div className="flex items-center min-w-0">
           {tabs.map((tab) => {
@@ -161,8 +184,9 @@ export function TerminalPanel({ projectId }: Props) {
                 data-state={st?.state ?? 'unknown'}
                 tabIndex={0}
                 className={`group flex items-center gap-2 h-10 px-3.5 cursor-pointer border-r border-zinc-700/50 transition-colors select-none
-                  ${isActive ? 'bg-[#0c0c0e] text-zinc-100' : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'}`}
+                  ${isActive ? 'bg-[var(--term-bg)] text-[var(--term-fg)]' : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'}`}
                 onClick={() => setActiveId(tab.ptyId)}
+                onContextMenu={(e) => { e.preventDefault(); setActiveId(tab.ptyId); setMenu({ tab, x: e.clientX, y: e.clientY }); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') setActiveId(tab.ptyId); }}
                 title={st ? stateLabel(st) : undefined}
               >
@@ -250,6 +274,32 @@ export function TerminalPanel({ projectId }: Props) {
           </div>
         ))}
       </div>
+
+      {menu && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
+          <div role="menu" aria-label="터미널 탭 메뉴" className="fixed z-50 bg-zinc-800 border border-zinc-700 rounded-lg shadow-2xl py-1 min-w-[220px]" style={{ top: menu.y, left: menu.x }}>
+            <button role="menuitem" onClick={() => { const t = menu.tab; setMenu(null); startRename(t); }} className="w-full text-left px-3 py-2 text-[13px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100">이름 바꾸기</button>
+            <div className="px-3 pt-2 pb-1 text-[11px] text-zinc-500">다른 계정으로 이어서 하기</div>
+            {accounts.length <= 1 && <div className="px-3 py-2 text-[12px] text-zinc-500">등록된 다른 계정이 없습니다</div>}
+            {accounts.length > 1 && accounts.map((a) => (
+              <button
+                key={a.id}
+                role="menuitem"
+                onClick={() => void switchAccount(menu.tab, a)}
+                className="w-full text-left px-3 py-2 text-[13px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 flex items-center gap-2"
+              >
+                <span className="flex-1 truncate">{a.name}</span>
+                <span className={`text-[10px] px-1 py-0.5 rounded shrink-0 ${a.authType === 'login' ? 'text-green-400 bg-green-900/30' : 'text-blue-400 bg-blue-900/30'}`}>
+                  {a.authType === 'login' ? '로그인' : 'API'}
+                </span>
+              </button>
+            ))}
+            <div className="my-1 border-t border-zinc-700" />
+            <button role="menuitem" onClick={() => { const t = menu.tab; setMenu(null); closeTab(t.ptyId); }} className="w-full text-left px-3 py-2 text-[13px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100">닫기</button>
+          </div>
+        </>
+      )}
 
       {showResume && (
         <ResumeDialog
