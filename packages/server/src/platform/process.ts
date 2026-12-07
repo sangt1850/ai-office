@@ -47,3 +47,38 @@ export function decodeLine(buf: Buffer): string {
   }
   return buf.toString('latin1');
 }
+
+export interface RunFileResult { code: number; stdout: Buffer; stderr: string }
+
+/**
+ * Run an executable with an argument list (no shell), feed `input` on stdin, collect output.
+ * Resolves with the exit code; rejects only when it cannot start or times out.
+ */
+export function runFile(file: string, args: string[], opts: { cwd: string; env?: Record<string, string>; input?: string; timeoutMs?: number; maxBytes?: number }): Promise<RunFileResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, { cwd: opts.cwd, env: childEnv(opts.env ?? {}), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    let size = 0;
+    const max = opts.maxBytes ?? 32 * 1024 * 1024;
+    let tooBig = false;
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch { /* gone */ }
+      reject(new Error(`${file} ${args[0] ?? ''} timed out`));
+    }, opts.timeoutMs ?? 30_000);
+    child.stdout.on('data', (d: Buffer) => {
+      size += d.length;
+      if (size > max) { if (!tooBig) { tooBig = true; try { child.kill(); } catch { /* gone */ } } return; }
+      out.push(d);
+    });
+    child.stderr.on('data', (d: Buffer) => { err.push(d); });
+    child.on('error', (e) => { clearTimeout(timer); reject(e); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (tooBig) { reject(Object.assign(new Error('output too large'), { tooLarge: true })); return; }
+      resolve({ code: code ?? -1, stdout: Buffer.concat(out), stderr: Buffer.concat(err).toString('utf-8') });
+    });
+    child.stdin.on('error', () => { /* process exited early */ });
+    child.stdin.end(opts.input ?? '');
+  });
+}

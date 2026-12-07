@@ -6,7 +6,8 @@ import { eventBus } from '../event-bus.js';
 import { loadConfig } from '../config.js';
 import { isSessionId } from '../claude/transcript.js';
 import { getProject } from './project-service.js';
-import { getProjectAccountEnv, getAccount, getAccountEnv } from './account-service.js';
+import { getProjectAccountEnv, getAccount, getAccountEnv, getDefaultAccount } from './account-service.js';
+import { resolveConfigDir, ensureTranscriptAvailable } from './session-service.js';
 import { installStatusHook } from './hook-installer.js';
 import { statusService } from './status-service.js';
 
@@ -21,14 +22,20 @@ interface PtyEntry {
   label: string;
   index: number;
   dead: boolean;
+  /** destroy() was called: hidden from lists and status even before the process exits. */
+  closing: boolean;
   buffer: string;
   accountId: string | null;
+  /** Resolves once the pty process has exited. */
+  exited: Promise<void>;
 }
 
 export interface CreateTerminalOptions {
   cols: number;
   rows: number;
   accountId?: string;
+  /** Tab label override (account switch keeps the user's tab name). */
+  label?: string;
   resumeSessionId?: string;
   /** First message for a new session (one line; the user still sees and drives the terminal). */
   initialPrompt?: string;
@@ -65,7 +72,7 @@ class TerminalService {
     const ptyId = randomUUID();
     const counter = (this.projectCounters.get(projectId) ?? 0) + 1;
     this.projectCounters.set(projectId, counter);
-    const label = opts.resumeSessionId ? `재개 ${counter}` : `Terminal ${counter}`;
+    const label = opts.label ?? (opts.resumeSessionId ? `재개 ${counter}` : `Terminal ${counter}`);
 
     if (project.statusHook) {
       try {
@@ -108,6 +115,8 @@ class TerminalService {
       configBin: config.claude.bin,
     });
 
+    let markExited: () => void = () => {};
+    const exited = new Promise<void>((resolve) => { markExited = resolve; });
     const entry: PtyEntry = {
       pty: ptyProcess,
       ptyId,
@@ -115,8 +124,10 @@ class TerminalService {
       label,
       index: counter,
       dead: false,
+      closing: false,
       buffer: '',
       accountId,
+      exited,
     };
     this.entries.set(ptyId, entry);
     statusService.register({ ptyId, projectId, label, index: counter });
@@ -134,15 +145,45 @@ class TerminalService {
       entry.dead = true;
       this.cleanup(ptyId);
       eventBus.emit('ws:broadcast', { type: 'pty.exited', ptyId, projectId });
+      markExited();
     });
 
     return { ptyId, index: counter, label };
   }
 
+  /**
+   * Move a running session to another account: close this terminal, then resume the same
+   * session id in a new terminal that runs under the target account's config dir.
+   */
+  async switchAccount(ptyId: string, accountId: string, size: { cols: number; rows: number }): Promise<TerminalSummary> {
+    const entry = this.entries.get(ptyId);
+    if (!entry || entry.dead) throw new Error('Terminal not found');
+    const target = getAccount(accountId);
+    if (!target) throw new Error('Account not found');
+    const status = statusService.get(ptyId);
+    const sessionId = status?.sessionId ?? null;
+    if (!sessionId) throw new Error('이 터미널은 아직 세션이 시작되지 않아 이어갈 수 없습니다. 첫 메시지를 보낸 뒤 다시 시도하세요.');
+    const project = getProject(entry.projectId);
+    if (!project) throw new Error('Project not found');
+
+    const currentAccountId = entry.accountId ?? project.accountId ?? getDefaultAccount()?.id ?? null;
+    if (currentAccountId === target.id) throw new Error('이미 이 계정으로 실행 중입니다.');
+
+    const fromDir = resolveConfigDir(entry.accountId ? getAccount(entry.accountId) : undefined, entry.projectId);
+    const toDir = resolveConfigDir(target, entry.projectId);
+    ensureTranscriptAvailable(sessionId, project.rootPath, fromDir, toDir);
+
+    const label = entry.label;
+    this.destroy(ptyId);
+    await Promise.race([entry.exited, new Promise<void>((r) => setTimeout(r, EXIT_GRACE_MS + 3000))]);
+    if (!entry.dead) throw new Error('기존 터미널이 종료되지 않았습니다. 터미널을 직접 닫은 뒤 이전 세션 재개를 이용하세요.');
+    return this.create(entry.projectId, { ...size, accountId: target.id, resumeSessionId: sessionId, label });
+  }
+
   list(projectId: string): TerminalSummary[] {
     const result: TerminalSummary[] = [];
     for (const entry of this.entries.values()) {
-      if (entry.projectId === projectId && !entry.dead) {
+      if (entry.projectId === projectId && !entry.dead && !entry.closing) {
         result.push({ ptyId: entry.ptyId, index: entry.index, label: entry.label });
       }
     }
@@ -198,6 +239,9 @@ class TerminalService {
     const entry = this.entries.get(ptyId);
     if (!entry) return false;
     if (entry.dead) { this.cleanup(ptyId); return true; }
+    // Drop the status now: Claude's exit hooks would otherwise re-broadcast the tab while it shuts down
+    entry.closing = true;
+    statusService.remove(ptyId);
     try {
       entry.pty.write('\x03');
       setTimeout(() => { if (!entry.dead) { try { entry.pty.write('\x03'); } catch { /* closing */ } } }, 150);

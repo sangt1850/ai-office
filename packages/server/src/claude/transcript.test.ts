@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { encodeProjectDir, transcriptDir, readTranscriptHead, listTranscripts, isSessionId } from './transcript.js';
+import { encodeProjectDir, transcriptDir, readTranscriptHead, readTranscriptTitle, deriveTitle, listTranscripts, isSessionId } from './transcript.js';
 import { tempDir, rm } from '../test-utils.js';
 
 const dir = tempDir('transcripts');
@@ -74,5 +74,31 @@ describe('listTranscripts', () => {
     expect(isSessionId(S1)).toBe(true);
     expect(isSessionId('../etc/passwd')).toBe(false);
     expect(isSessionId('latest')).toBe(false);
+  });
+});
+
+describe('readTranscriptTitle / deriveTitle', () => {
+  it('prefers custom-title over ai-title and reads entries from the tail of a big file', () => {
+    const f = path.join(dir, 'title-a.jsonl');
+    const filler = line({ type: 'assistant', message: { content: 'x'.repeat(1000) } }).repeat(400);
+    fs.writeFileSync(f, line({ type: 'ai-title', aiTitle: '첫 제목' }) + filler + line({ type: 'ai-title', aiTitle: '나중 제목' }));
+    expect(readTranscriptTitle(f)).toBe('나중 제목');
+    fs.appendFileSync(f, line({ type: 'custom-title', customTitle: '내가 정한 제목' }));
+    expect(readTranscriptTitle(f)).toBe('내가 정한 제목');
+  });
+
+  it('returns null when there is no title entry or file', () => {
+    const f = path.join(dir, 'title-b.jsonl');
+    fs.writeFileSync(f, line({ type: 'user', message: { content: 'hi' } }));
+    expect(readTranscriptTitle(f)).toBeNull();
+    expect(readTranscriptTitle(path.join(dir, 'missing.jsonl'))).toBeNull();
+  });
+
+  it('derives a short title from the first meaningful line', () => {
+    expect(deriveTitle('## 로그인 버그 고쳐줘\n상세 내용')).toBe('로그인 버그 고쳐줘');
+    expect(deriveTitle('`a.ts` 정리')).toBe('a.ts 정리');
+    expect(deriveTitle('가'.repeat(80))).toHaveLength(50);
+    expect(deriveTitle(null)).toBeNull();
+    expect(deriveTitle('   \n  ')).toBeNull();
   });
 });

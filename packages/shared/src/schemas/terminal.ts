@@ -29,6 +29,8 @@ export type TerminalStatus = z.infer<typeof TerminalStatusSchema>;
 export const SessionSummarySchema = z.object({
   sessionId: z.string(),
   firstPrompt: z.string().nullable(),
+  /** Short title: Claude Code's own ai-title/custom-title, else derived from the first prompt */
+  title: z.string().nullable().default(null),
   startedAt: z.string().nullable(),
   updatedAt: z.string(),
   sizeBytes: z.number(),

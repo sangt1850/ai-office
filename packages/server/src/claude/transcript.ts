@@ -80,6 +80,58 @@ export function readTranscriptHead(file: string, maxBytes = 256 * 1024): Transcr
   return { firstPrompt: null, startedAt };
 }
 
+function readChunk(file: string, from: number, length: number): string {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.alloc(length);
+      const n = fs.readSync(fd, buf, 0, length, from);
+      return buf.subarray(0, n).toString('utf-8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Title Claude Code itself wrote into the transcript: `custom-title` (user /rename) beats
+ * `ai-title` (auto summary). Later entries win. Reads the head and the tail only.
+ */
+export function readTranscriptTitle(file: string, chunk = 128 * 1024): string | null {
+  let size = 0;
+  try { size = fs.statSync(file).size; } catch { return null; }
+  const texts = [readChunk(file, 0, Math.min(size, chunk))];
+  if (size > chunk) texts.push(readChunk(file, Math.max(chunk, size - chunk), chunk));
+  let ai: string | null = null;
+  let custom: string | null = null;
+  for (const text of texts) {
+    for (const line of text.split('\n')) {
+      if (!line.includes('-title"')) continue;
+      let o: Record<string, unknown>;
+      try { o = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+      if (o['type'] === 'ai-title' && typeof o['aiTitle'] === 'string' && o['aiTitle'].trim()) ai = o['aiTitle'].trim();
+      if (o['type'] === 'custom-title' && typeof o['customTitle'] === 'string' && o['customTitle'].trim()) custom = o['customTitle'].trim();
+    }
+  }
+  return custom ?? ai;
+}
+
+/** Fallback title from the first prompt: first meaningful line, no markdown/paths noise, short. */
+export function deriveTitle(firstPrompt: string | null, max = 50): string | null {
+  if (!firstPrompt) return null;
+  const line = firstPrompt.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !/^```/.test(l));
+  if (!line) return null;
+  const cleaned = line
+    .replace(/^[#>*\-\s]+/, '')
+    .replace(/`+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return null;
+  return cleaned.length > max ? `${cleaned.slice(0, max - 1).trimEnd()}…` : cleaned;
+}
+
 export interface TranscriptFile {
   sessionId: string;
   file: string;

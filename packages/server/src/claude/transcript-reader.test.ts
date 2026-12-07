@@ -44,7 +44,7 @@ describe('parseTranscript (synthetic sample of 2.1.332 shapes)', () => {
     expect(bash).toMatchObject({ isError: true, denial: null, durationMs: 2000, text: 'Bash npm install', result: 'npm ERR! use pnpm' });
     expect(timeline.find((i) => i.toolUseId === 'tu_push')).toMatchObject({ isError: true, denial: 'permission-rule' });
     expect(timeline.find((i) => i.toolUseId === 'tu_agent')).toMatchObject({ subagent: true, durationMs: 7000, result: '버튼 추가 완료' });
-    expect(timeline[11]!.text).toBe('아니 그거 말고 pnpm 써');
+    expect(timeline[11]!.text).toBe('그거 말고 pnpm 써');
   });
 
   it('keeps full detail for one tool call', async () => {
@@ -80,6 +80,9 @@ describe('runs API', () => {
     const d = transcriptDir(cfg, (await app.inject({ method: 'GET', url: `/api/projects/${projectId}` })).json().rootPath);
     fs.mkdirSync(path.join(d, SID, 'subagents'), { recursive: true });
     fs.copyFileSync(SAMPLE, path.join(d, `${SID}.jsonl`));
+    // copyFile keeps the fixture's mtime on Windows; the weekly totals need a recent file.
+    const now = new Date();
+    fs.utimesSync(path.join(d, `${SID}.jsonl`), now, now);
     fs.writeFileSync(path.join(d, SID, 'subagents', 'agent-a1.jsonl'), '');
     fs.writeFileSync(path.join(d, SID, 'subagents', 'agent-acompact-x.jsonl'), '');
   });

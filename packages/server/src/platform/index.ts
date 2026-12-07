@@ -180,8 +180,21 @@ export function spawnClaudePty(
     cols: opts.cols,
     rows: opts.rows,
     cwd: opts.cwd,
-    env: childEnv(opts.env),
+    env: ptyEnv(opts.env),
   });
+}
+
+/**
+ * The pty is rendered by xterm.js, a full-color terminal. The server may have been launched from a
+ * shell that disables color (NO_COLOR=1, TERM=dumb, an agent's sandbox) or describes another terminal
+ * (TERM_PROGRAM=mintty); none of that applies to the pty, so drop it and describe xterm.js instead.
+ */
+const PTY_DROP_VARS = ['NO_COLOR', 'FORCE_COLOR', 'TERM_PROGRAM', 'TERM_PROGRAM_VERSION'];
+
+export function ptyEnv(extra: Record<string, string> = {}): Record<string, string> {
+  const env = childEnv();
+  for (const k of PTY_DROP_VARS) delete env[k];
+  return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...extra };
 }
 
 export type { IPty } from 'node-pty';

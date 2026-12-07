@@ -16,6 +16,12 @@ const CreateTerminalBody = z.object({
   initialPrompt: z.string().max(500).optional(),
 });
 
+const SwitchAccountBody = z.object({
+  accountId: z.string().min(1),
+  cols: z.number().int().min(2).max(1000).default(120),
+  rows: z.number().int().min(2).max(500).default(30),
+});
+
 const RenameBody = z.object({
   label: z.string().trim().min(1).max(50),
 });
@@ -63,6 +69,19 @@ export function registerTerminalRoutes(app: FastifyInstance): void {
     if (!parsed.success) return reply.code(400).send({ error: 'label must be 1-50 characters' });
     if (!terminalService.rename(ptyId, parsed.data.label)) return reply.code(404).send({ error: 'Terminal not found' });
     return reply.code(200).send({ ok: true, label: parsed.data.label });
+  });
+
+  app.post('/api/terminals/:ptyId/switch-account', async (request, reply) => {
+    const { ptyId } = request.params as { ptyId: string };
+    const parsed = SwitchAccountBody.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: 'accountId is required' });
+    if (!terminalService.has(ptyId)) return reply.code(404).send({ error: 'Terminal not found' });
+    try {
+      const { accountId, cols, rows } = parsed.data;
+      return reply.code(201).send(await terminalService.switchAccount(ptyId, accountId, { cols, rows }));
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : 'Unknown error' });
+    }
   });
 
   app.delete('/api/terminals/:ptyId', async (request, reply) => {
