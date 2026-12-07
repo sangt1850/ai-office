@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { API, ROOT, createProject, deleteAllProjects } from './helpers';
+import { API, ROOT, createProject, deleteAllProjects, openScreen } from './helpers';
 
 const FAKE = path.join(ROOT, 'fixtures', 'ops', 'fake-devserver.mjs').replace(/\\/g, '/');
 
@@ -31,7 +31,7 @@ test('dev servers: suggest, add, start, output, conflict, kill-and-start, ports,
   const cmd = `node "${FAKE}" ${port}`;
 
   await page.goto('/');
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '개발 서버·포트' }).click();
+  await openScreen(page, '개발 서버·포트');
   const view = page.getByTestId('devservers-view');
   await expect(view.getByText('실행 프로필이 없습니다')).toBeVisible();
 
@@ -60,7 +60,7 @@ test('dev servers: suggest, add, start, output, conflict, kill-and-start, ports,
   await expect(row.getByTestId('devserver-output')).toContainText('한글 출력');
 
   // Dashboard shows it
-  await page.getByRole('navigation', { name: '사이드바' }).getByRole('button', { name: '대시보드' }).click();
+  await openScreen(page, '대시보드');
   await expect(page.getByTestId('project-ops-table')).toContainText('1/1 실행');
   await page.getByTestId('project-ops-table').getByRole('button', { name: /1\/1 실행/ }).click();
 
@@ -112,4 +112,49 @@ test('dev servers: suggest, add, start, output, conflict, kill-and-start, ports,
   await renamed.getByRole('button', { name: '삭제' }).click();
   await page.getByRole('dialog', { name: '실행 프로필 삭제' }).getByRole('button', { name: '삭제' }).click();
   await expect(view.getByTestId('profile-row')).toHaveCount(1);
+});
+
+test('project 서버 tab: scoped to the project, suggest, start, stop, ports filter', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const a = await createProject(request, '서버탭A');
+  const b = await createProject(request, '서버탭B');
+  fs.mkdirSync(path.join(a.rootPath, 'api'), { recursive: true });
+  fs.writeFileSync(path.join(a.rootPath, 'api', 'package.json'), JSON.stringify({ scripts: { dev: 'vite --port 5998' }, devDependencies: { vite: '^6' } }));
+  const port = await freePort();
+  const cmd = `node "${FAKE}" ${port}`;
+  // A profile that belongs to B must not show up in A's tab
+  await request.post(`${API}/api/ops/devservers`, { data: { projectId: b.id, name: 'B 전용', cwd: b.rootPath, command: cmd, port: null, env: {} } });
+
+  await page.goto('/');
+  await page.getByTestId('project-서버탭A').click();
+  await page.getByRole('tab', { name: '서버' }).click();
+  const view = page.getByTestId('project-servers-view');
+  await expect(view.getByText('실행 프로필이 없습니다')).toBeVisible();
+  await expect(view.getByText('B 전용')).toHaveCount(0);
+
+  await view.getByRole('button', { name: '+ 실행 프로필' }).click();
+  const form = view.getByTestId('profile-form');
+  await expect(form.getByLabel('프로젝트').locator('option')).toHaveCount(1);
+  await form.getByTestId('suggestions').getByRole('button', { name: /api · node :5998/ }).click();
+  await expect(form.getByTestId('port-source')).toContainText('포트 5998을(를) package.json dev 스크립트에서 읽었습니다');
+  await form.getByLabel('이름').fill('A 서버');
+  await form.getByLabel('실행 폴더').fill('');
+  await form.getByLabel('명령').fill(cmd);
+  await form.getByLabel('포트').fill(String(port));
+  await form.getByRole('button', { name: '저장' }).click();
+  const row = view.getByTestId('profile-row').filter({ hasText: 'A 서버' });
+  await row.getByRole('button', { name: '시작' }).click();
+  await expect(row.getByTestId('profile-state')).toHaveText('실행 중', { timeout: 20_000 });
+
+  // Ports: filtered to this project by default, all ports on demand
+  await view.getByRole('tab', { name: '포트' }).click();
+  const ports = view.getByTestId('ports-tab');
+  await expect(ports.getByTestId('port-row').filter({ hasText: String(port) })).toHaveCount(1, { timeout: 20_000 });
+  await expect(ports.getByTestId('port-row').filter({ hasText: new URL(API).port })).toHaveCount(0);
+  await ports.getByLabel('전체 포트 보기').check();
+  await expect(ports.getByTestId('port-row').filter({ hasText: new URL(API).port }).first()).toBeVisible();
+
+  await view.getByRole('tab', { name: '개발 서버' }).click();
+  await row.getByRole('button', { name: '중지' }).click();
+  await expect(row.getByTestId('profile-state')).toHaveText('중지', { timeout: 15_000 });
 });

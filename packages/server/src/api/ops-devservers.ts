@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
   ProfileInputSchema, clearOutput, createProfile, deleteProfile, listProfiles, output, restart, start, status, stop,
-  suggestProfiles, updateProfile, getProfile,
+  suggestProfiles, updateProfile, getProfile, statusesWithExternal,
 } from '../core/ops/devserver.js';
 import { killPortProcess, listPorts } from '../core/ops/ports.js';
 
@@ -16,7 +16,11 @@ function withStatus(p: ReturnType<typeof listProfiles>[number]) {
 }
 
 export function registerDevServerRoutes(app: FastifyInstance): void {
-  app.get('/api/ops/devservers', async () => ({ profiles: listProfiles().map(withStatus) }));
+  app.get('/api/ops/devservers', async () => {
+    const profiles = listProfiles();
+    const statuses = await statusesWithExternal(profiles);
+    return { profiles: profiles.map((p) => ({ ...p, status: statuses.get(p.id) ?? status(p.id) })) };
+  });
 
   app.get('/api/ops/devservers/suggest', async (request, reply) => {
     const q = z.object({ projectId: z.string().min(1) }).safeParse(request.query);

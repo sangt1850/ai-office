@@ -44,7 +44,12 @@ export function protectedPids(rows: ProcRow[]): Map<number, string> {
 
 export async function listPorts(): Promise<PortRow[]> {
   const [ports, procs] = await Promise.all([listListening(), opsMetrics.processes()]);
-  const rows = procs?.rows ?? [];
+  let rows = procs?.rows ?? [];
+  // The cached snapshot may predate a server that just started (a Windows process query takes about a
+  // second, so even a fresh one can miss a child spawned meanwhile); read it again once if so.
+  if (ports.some((p) => p.pid > 4 && !rows.some((r) => r.pid === p.pid))) {
+    rows = (await opsMetrics.refreshProcesses())?.rows ?? rows;
+  }
   const byPid = new Map(rows.map((r) => [r.pid, r]));
   const prot = protectedPids(rows);
   const appPort = loadConfig().server.port;

@@ -95,6 +95,6 @@ export function ConfirmDialog({ title, children, confirmLabel, danger, busy, onC
 }
 
 export function StateDot({ state }: { state: string }) {
-  const cls = state === 'running' ? 'bg-emerald-400' : state === 'starting' ? 'bg-amber-400 animate-pulse' : state === 'crashed' ? 'bg-red-400' : 'bg-zinc-600';
+  const cls = state === 'running' || state === 'external' ?'bg-emerald-400' : state === 'starting' ? 'bg-amber-400 animate-pulse' : state === 'crashed' ? 'bg-red-400' : 'bg-zinc-600';
   return <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${cls}`} aria-hidden="true" />;
 }

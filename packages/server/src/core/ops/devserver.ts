@@ -26,7 +26,18 @@ export type ProfileInput = z.infer<typeof ProfileInputSchema>;
 
 export interface Profile extends ProfileInput { id: string; createdAt: string; updatedAt: string }
 
-export type RunState = 'stopped' | 'starting' | 'running' | 'exited' | 'crashed';
+/** `external`: not started by this app, but the profile's port is listening (e.g. run from IntelliJ). */
+export type RunState = 'stopped' | 'starting' | 'running' | 'exited' | 'crashed' | 'external';
+
+export interface RunStatus {
+  state: RunState;
+  pid: number | null;
+  startedAt: number | null;
+  endedAt: number | null;
+  exitCode: number | null;
+  /** Only for `external`: process name and owner of the listening port. */
+  external?: { name: string | null; cmd: string | null };
+}
 
 interface Runtime {
   pid: number;
@@ -122,7 +133,41 @@ function changed(id?: string): void {
 
 // ── runtime ──
 
-export function status(id: string): { state: RunState; pid: number | null; startedAt: number | null; endedAt: number | null; exitCode: number | null } {
+/**
+ * Status including processes this app did not start: when a profile is not live here but its port
+ * is listening, report `external` with the owning pid. One port scan serves all profiles.
+ */
+export async function statusesWithExternal(profiles: Profile[]): Promise<Map<string, RunStatus>> {
+  const out = new Map<string, RunStatus>();
+  const needScan = profiles.filter((p) => p.port && !['starting', 'running'].includes(status(p.id).state));
+  for (const p of profiles) out.set(p.id, status(p.id));
+  if (needScan.length === 0) return out;
+  const listening = await listListening().catch(() => [] as ListenPort[]);
+  if (listening.length === 0) return out;
+  // A port held by another profile this app started is a conflict, not an outside process:
+  // keep it "stopped" so starting it goes through the conflict dialog.
+  const appPorts = new Set(
+    listProfiles().filter((q) => q.port && ['starting', 'running'].includes(status(q.id).state)).map((q) => q.port),
+  );
+  const hits = needScan
+    .filter((p) => !appPorts.has(p.port))
+    .map((p) => ({ p, hit: listening.find((l) => l.port === p.port) }))
+    .filter((x): x is { p: Profile; hit: ListenPort } => !!x.hit);
+  if (hits.length === 0) return out;
+  // Read the process list only when there is an outside process to name. Taking a snapshot on every
+  // list call would cache it before a dev server starts, hiding that server's owner for a while.
+  const procs = (await opsMetrics.processes().catch(() => null))?.rows ?? [];
+  for (const { p, hit } of hits) {
+    const proc = procs.find((r) => r.pid === hit.pid);
+    out.set(p.id, {
+      state: 'external', pid: hit.pid || null, startedAt: null, endedAt: null, exitCode: null,
+      external: { name: proc?.name ?? null, cmd: proc?.cmd ?? null },
+    });
+  }
+  return out;
+}
+
+export function status(id: string): RunStatus {
   const rt = runtimes.get(id);
   if (!rt) return { state: 'stopped', pid: null, startedAt: null, endedAt: null, exitCode: null };
   return { state: rt.state, pid: rt.state === 'starting' || rt.state === 'running' ? rt.pid : null, startedAt: rt.startedAt, endedAt: rt.endedAt, exitCode: rt.exitCode };
@@ -171,7 +216,9 @@ export async function start(id: string): Promise<ReturnType<typeof status>> {
   if (p.port) {
     const owner = await portOwner(p.port);
     if (owner) {
-      const procs = (await opsMetrics.processes())?.rows ?? [];
+      let procs = (await opsMetrics.processes())?.rows ?? [];
+      // The cached snapshot may predate the process holding the port; read it again once.
+      if (!procs.some((r) => r.pid === owner.pid)) procs = (await opsMetrics.refreshProcesses())?.rows ?? procs;
       const proc = procs.find((r) => r.pid === owner.pid);
       throw err(`포트 ${p.port}을(를) 이미 다른 프로세스가 쓰고 있습니다`, 409, {
         conflict: { port: p.port, pid: owner.pid, name: proc?.name ?? null, cmd: proc?.cmd ?? null, owner: proc?.owner ?? null },
@@ -275,7 +322,53 @@ opsMetrics.addOwnerResolver(runningPids);
 
 // ── suggestions ──
 
-export interface Suggestion { name: string; cwd: string; command: string; port: number | null; stack: string }
+/** `portSource` says where the port came from (a config file name, or "기본값 추정" when guessed). */
+export interface Suggestion { name: string; cwd: string; command: string; port: number | null; stack: string; portSource: string | null }
+
+const VITE_CONFIGS = ['vite.config.ts', 'vite.config.mts', 'vite.config.cts', 'vite.config.js', 'vite.config.mjs', 'vite.config.cjs'];
+
+function stripComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+}
+
+/** Text of the `{ ... }` block starting at `open`, with nested blocks blanked so only direct keys remain. */
+function directKeys(text: string, open: number): string {
+  let depth = 0;
+  let out = '';
+  for (let i = open; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === '{') { depth++; if (depth > 1) continue; }
+    else if (c === '}') { depth--; if (depth === 0) break; if (depth >= 1) continue; }
+    else if (depth > 1) continue;
+    out += c;
+  }
+  return out;
+}
+
+/** `server.port` from vite.config.*. A missing port means Vite's default, so null. */
+export function viteConfigPort(dir: string): { port: number; source: string } | null {
+  for (const f of VITE_CONFIGS) {
+    let text: string;
+    try { text = stripComments(fs.readFileSync(path.join(dir, f), 'utf-8')); } catch { continue; }
+    const m = /\bserver\s*:\s*\{/.exec(text);
+    if (!m) continue;
+    const keys = directKeys(text, m.index + m[0].length - 1);
+    const p = /\bport\s*:\s*(\d{2,5})\b/.exec(keys);
+    if (p) return { port: Number(p[1]), source: f };
+  }
+  return null;
+}
+
+/** `PORT=` from .env files (used by Next, CRA, Nuxt and plain Node servers; Vite ignores it). */
+export function envFilePort(dir: string): { port: number; source: string } | null {
+  for (const f of ['.env.local', '.env.development.local', '.env.development', '.env']) {
+    try {
+      const m = /^\s*PORT\s*=\s*["']?(\d{2,5})\b/m.exec(fs.readFileSync(path.join(dir, f), 'utf-8'));
+      if (m) return { port: Number(m[1]), source: f };
+    } catch { /* missing */ }
+  }
+  return null;
+}
 
 function readJson(file: string): Record<string, unknown> | null {
   try { return JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>; } catch { return null; }
@@ -296,29 +389,37 @@ function packageManager(dir: string, root: string): string {
 }
 
 /** server.port from Spring config (application-local first, then application). */
-export function springPort(dir: string): { port: number | null; profile: string | null } {
+export function springPort(dir: string): { port: number | null; profile: string | null; source: string | null } {
   const res = path.join(dir, 'src', 'main', 'resources');
-  const tryFile = (f: string): number | null => {
-    try {
-      const text = fs.readFileSync(path.join(res, f), 'utf-8');
-      const prop = /^server\.port\s*[=:]\s*\$?\{?[^}\d]*?(\d{2,5})/m.exec(text);
-      if (prop) return Number(prop[1]);
-      const yml = /^server:\s*\n(?:[ \t]+.*\n)*?[ \t]+port:\s*\$?\{?[^}\d\n]*?(\d{2,5})/m.exec(text);
-      return yml ? Number(yml[1]) : null;
-    } catch { return null; }
+  // Spring also reads ./config/ and bootstrap files; look there too, resources first.
+  const folders = [res, path.join(res, 'config')];
+  const tryFile = (f: string): { port: number; source: string } | null => {
+    for (const folder of folders) {
+      try {
+        const text = fs.readFileSync(path.join(folder, f), 'utf-8').replace(/\r\n?/g, '\n'); // Windows files are CRLF
+        const prop = /^server\.port\s*[=:]\s*\$?\{?[^}\d]*?(\d{2,5})/m.exec(text);
+        if (prop) return { port: Number(prop[1]), source: f };
+        const yml = /^server:\s*\n(?:[ \t]+.*\n)*?[ \t]+port:\s*\$?\{?[^}\d\n]*?(\d{2,5})/m.exec(text);
+        if (yml) return { port: Number(yml[1]), source: f };
+      } catch { /* missing */ }
+    }
+    return null;
   };
+  const exists = (f: string) => folders.some((folder) => fs.existsSync(path.join(folder, f)));
+  const base = () => ['application.yml', 'application.yaml', 'application.properties'].map(tryFile).find(Boolean) ?? null;
   for (const profile of ['local', 'dev']) {
     for (const ext of ['yml', 'yaml', 'properties']) {
-      const port = tryFile(`application-${profile}.${ext}`);
-      if (port) return { port, profile };
-      if (fs.existsSync(path.join(res, `application-${profile}.${ext}`))) {
-        const base = tryFile('application.yml') ?? tryFile('application.yaml') ?? tryFile('application.properties');
-        return { port: base ?? 8080, profile };
+      const hit = tryFile(`application-${profile}.${ext}`);
+      if (hit) return { port: hit.port, profile, source: hit.source };
+      if (exists(`application-${profile}.${ext}`)) {
+        const b = base();
+        return { port: b?.port ?? 8080, profile, source: b?.source ?? '기본값 추정' };
       }
     }
   }
-  const base = tryFile('application.yml') ?? tryFile('application.yaml') ?? tryFile('application.properties');
-  return { port: base ?? (fs.existsSync(res) ? 8080 : null), profile: null };
+  const b = base();
+  const hasConfig = folders.some((folder) => fs.existsSync(folder));
+  return { port: b?.port ?? (hasConfig ? 8080 : null), profile: null, source: b?.source ?? (hasConfig ? '기본값 추정' : null) };
 }
 
 function suggestFor(dir: string, root: string): Suggestion | null {
@@ -326,12 +427,12 @@ function suggestFor(dir: string, root: string): Suggestion | null {
   if (fs.existsSync(path.join(dir, 'pom.xml'))) {
     const mvn = fs.existsSync(path.join(dir, 'mvnw')) || fs.existsSync(path.join(dir, 'mvnw.cmd')) ? wrapperCommand('mvnw') : 'mvn';
     const sp = springPort(dir);
-    return { name, cwd: dir, stack: 'maven', port: sp.port, command: `${mvn} spring-boot:run${sp.profile ? ` -Dspring-boot.run.profiles=${sp.profile}` : ''}` };
+    return { name, cwd: dir, stack: 'maven', port: sp.port, portSource: sp.source, command: `${mvn} spring-boot:run${sp.profile ? ` -Dspring-boot.run.profiles=${sp.profile}` : ''}` };
   }
   if (fs.existsSync(path.join(dir, 'build.gradle')) || fs.existsSync(path.join(dir, 'build.gradle.kts'))) {
     const gw = fs.existsSync(path.join(dir, 'gradlew')) || fs.existsSync(path.join(dir, 'gradlew.bat')) ? wrapperCommand('gradlew') : 'gradle';
     const sp = springPort(dir);
-    return { name, cwd: dir, stack: 'gradle', port: sp.port, command: `${gw} bootRun${sp.profile ? ` --args=--spring.profiles.active=${sp.profile}` : ''}` };
+    return { name, cwd: dir, stack: 'gradle', port: sp.port, portSource: sp.source, command: `${gw} bootRun${sp.profile ? ` --args=--spring.profiles.active=${sp.profile}` : ''}` };
   }
   const pkg = readJson(path.join(dir, 'package.json'));
   if (pkg) {
@@ -342,11 +443,19 @@ function suggestFor(dir: string, root: string): Suggestion | null {
     const body = scripts[script] ?? '';
     const flag = /--port[ =](\d{2,5})|-p (\d{2,5})|PORT=(\d{2,5})/.exec(body);
     let port: number | null = flag ? Number(flag[1] ?? flag[2] ?? flag[3]) : null;
-    if (!port && 'vite' in deps) port = 5173;
-    if (!port && 'next' in deps) port = 3000;
-    if (!port && ('react-scripts' in deps)) port = 3000;
+    let portSource: string | null = port ? `package.json ${script} 스크립트` : null;
+    if (!port && 'vite' in deps) {
+      const v = viteConfigPort(dir);
+      if (v) { port = v.port; portSource = v.source; }
+    }
+    if (!port && !('vite' in deps)) {
+      const e = envFilePort(dir);
+      if (e) { port = e.port; portSource = e.source; }
+    }
+    if (!port && 'vite' in deps) { port = 5173; portSource = '기본값 추정'; }
+    if (!port && ('next' in deps || 'react-scripts' in deps)) { port = 3000; portSource = '기본값 추정'; }
     const pm = packageManager(dir, root);
-    return { name, cwd: dir, stack: 'node', port, command: pm === 'npm' ? `npm run ${script}` : `${pm} ${script}` };
+    return { name, cwd: dir, stack: 'node', port, portSource, command: pm === 'npm' ? `npm run ${script}` : `${pm} ${script}` };
   }
   return null;
 }

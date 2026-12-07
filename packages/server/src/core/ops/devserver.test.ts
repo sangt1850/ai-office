@@ -88,7 +88,42 @@ describe('dev servers and ports', () => {
     expect(by['web-api']).toMatchObject({ stack: 'maven', port: 6301 });
     expect(by['web-api'].command).toMatch(/mvnw(\.cmd)? spring-boot:run -Dspring-boot\.run\.profiles=local$/);
     expect(by['api']).toMatchObject({ stack: 'gradle', port: 8081, command: 'gradle bootRun' });
-    expect(by['web']).toMatchObject({ stack: 'node', port: 5173, command: 'pnpm dev' });
+    expect(by['web']).toMatchObject({ stack: 'node', port: 5173, command: 'pnpm dev', portSource: '기본값 추정' });
+    expect(by['web-api']).toMatchObject({ portSource: 'application-local.yml' });
+  });
+
+  it('reads Spring ports from CRLF yml where server.port follows a nested block', async () => {
+    const { springPort } = await import('./devserver.js');
+    const d = path.join(root, 'crlf-api');
+    fs.mkdirSync(path.join(d, 'src', 'main', 'resources'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'src', 'main', 'resources', 'application-local.yml'),
+      '# c\r\nserver:\r\n  servlet:\r\n    session:\r\n      cookie:\r\n        secure: false\r\n  port: 6301\r\n  compression:\r\n    enabled: true\r\n');
+    expect(springPort(d)).toEqual({ port: 6301, profile: 'local', source: 'application-local.yml' });
+  });
+
+  it('reads ports from vite.config (server block only), .env PORT and script flags', async () => {
+    const { viteConfigPort, envFilePort } = await import('./devserver.js');
+    const mk = (name: string, files: Record<string, string>) => {
+      const d = path.join(root, name);
+      fs.mkdirSync(d, { recursive: true });
+      for (const [f, c] of Object.entries(files)) fs.writeFileSync(path.join(d, f), c);
+      return d;
+    };
+    const a = mk('v-a', { 'vite.config.mts': "import x from 'vite'\nexport default { plugins: [], server: {\n  // port: 1111\n  port: 4001,\n  proxy: { '/api': { target: 'http://localhost:8090' } } } }" });
+    expect(viteConfigPort(a)).toEqual({ port: 4001, source: 'vite.config.mts' });
+    // proxy/watch blocks nested in server must not leak a port; no server.port → null (Vite default)
+    const b = mk('v-b', { 'vite.config.ts': "export default { server: { proxy: { '/x': { target: 'http://a', port: 9999 } } }, preview: { port: 7000 } }" });
+    expect(viteConfigPort(b)).toBeNull();
+    expect(viteConfigPort(mk('v-c', {}))).toBeNull();
+    expect(envFilePort(mk('e-a', { '.env': 'FOO=1\nPORT=3456\n' }))).toEqual({ port: 3456, source: '.env' });
+    expect(envFilePort(mk('e-b', { '.env': 'VITE_PORT=1\n' }))).toBeNull();
+
+    const w = mk('node-vite', { 'vite.config.js': 'export default { server: { port: 2222 } }', 'package.json': JSON.stringify({ scripts: { dev: 'vite --mode dev' }, devDependencies: { vite: '^6' } }) });
+    const flag = mk('node-flag', { 'package.json': JSON.stringify({ scripts: { dev: 'vite --port 5999' }, devDependencies: { vite: '^6' } }), 'vite.config.js': 'export default { server: { port: 1 } }' });
+    const r = (await app.inject({ method: 'GET', url: `/api/ops/devservers/suggest?projectId=${projectId}` })).json();
+    const by = Object.fromEntries(r.suggestions.map((s: { name: string }) => [s.name, s]));
+    expect(by[path.basename(w)]).toMatchObject({ port: 2222, portSource: 'vite.config.js' });
+    expect(by[path.basename(flag)]).toMatchObject({ port: 5999, portSource: 'package.json dev 스크립트' });
   });
 
   it('validates profiles', async () => {
@@ -151,6 +186,28 @@ describe('dev servers and ports', () => {
     const prot = protectedPids([{ pid: process.pid, ppid: process.ppid, name: 'node', cmd: 'node', cpuMs: 0, rss: 0, cpu: 0, owner: null }]);
     expect(prot.get(process.pid)).toBe('AI Office 서버 자신');
     expect(prot.get(process.ppid)).toContain('상위');
+  }, 30_000);
+
+  it('reports "external" when the port is open but the app did not start it (e.g. IntelliJ)', async () => {
+    const p2 = await freePort();
+    const prof = (await app.inject({ method: 'POST', url: '/api/ops/devservers', payload: { projectId, name: 'ext', cwd: '.', command: 'x', port: p2 } })).json();
+    const stateOf = async () => {
+      const list = (await app.inject({ method: 'GET', url: '/api/ops/devservers' })).json().profiles as { id: string; status: { state: string; pid: number | null } }[];
+      return list.find((x) => x.id === prof.id)!.status;
+    };
+    expect((await stateOf()).state).toBe('stopped');
+
+    const srv = net.createServer();
+    await new Promise<void>((r) => srv.listen(p2, '127.0.0.1', r));
+    try {
+      const st = await stateOf();
+      expect(st.state).toBe('external');
+      expect(st.pid).toBe(process.pid);
+    } finally {
+      await new Promise<void>((r) => srv.close(() => r()));
+    }
+    expect((await stateOf()).state).toBe('stopped');
+    await app.inject({ method: 'DELETE', url: `/api/ops/devservers/${prof.id}` });
   }, 30_000);
 
   it('restarts, stops, records a crash, and deletes with the project', async () => {
