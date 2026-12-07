@@ -61,8 +61,11 @@ export interface Candidate {
 // Signal detection
 // ---------------------------------------------------------------------------
 
-/** Prompt prefixes that look like a correction. Questions ("왜 …") are not corrections. */
-export const CORRECTION = /^(아니|아냐|그거\s*말고|그게\s*아니|하지\s*마|하지마|멈춰|다시\s*해|틀렸|no[,.\s]|nope|don't|do not|stop\b|wrong)/i;
+/**
+ * Prompt prefixes that look like a correction. Questions ("왜 …") are not corrections.
+ * "아니/아냐" are left out on purpose: they open too many ordinary prompts and flooded the proposals.
+ */
+export const CORRECTION = /^(그거\s*말고|하지\s*마|하지마|멈춰|다시\s*해|틀렸|no[,.\s]|nope|don't|do not|stop\b|wrong)/i;
 
 interface RawSignal { signal: Signal; key: string; evidence: Evidence; detail: string }
 

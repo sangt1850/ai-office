@@ -12,9 +12,8 @@ const SID2 = '22222222-2222-4333-8444-555555555555';
 describe('pure helpers', async () => {
   const r = await import('./ratchet.js');
   it('CORRECTION matches Korean and English corrections only', () => {
-    for (const s of ['아니 그거 말고', '그거 말고 pnpm', '하지 마', 'no, use pnpm', "don't push", '다시 해']) expect(r.CORRECTION.test(s)).toBe(true);
-    for (const s of ['회원 탈퇴 기능 추가해줘', '아니메이션 추가', 'nothing to do', '좋아 진행해', '왜 npm을 써?']) {
-      if (s === '아니메이션 추가') continue; // known false positive of the prefix rule, acceptable
+    for (const s of ['그거 말고 pnpm', '하지 마', 'no, use pnpm', "don't push", '다시 해']) expect(r.CORRECTION.test(s)).toBe(true);
+    for (const s of ['회원 탈퇴 기능 추가해줘', '아니 그거 말고', '아냐 local.yml 보면 있어', '아니메이션 추가', 'nothing to do', '좋아 진행해', '왜 npm을 써?']) {
       expect(r.CORRECTION.test(s)).toBe(false);
     }
   });
@@ -39,13 +38,13 @@ describe('pure helpers', async () => {
       { kind: 'tool', at: 't1', text: 'Bash npm install --save x', isError: true, result: 'npm ERR!\nmore', toolUseId: 'a' },
       { kind: 'tool', at: 't2', text: 'Bash git push origin main', isError: true, denial: 'permission-rule', toolUseId: 'b' },
       { kind: 'text', at: 't3', text: 'done' },
-      { kind: 'prompt', at: 't4', text: '아니 그거 말고 pnpm 써' },
+      { kind: 'prompt', at: 't4', text: '그거 말고 pnpm 써' },
       { kind: 'tool', at: 't4b', text: 'Read api/src/main/resources/local.yml', toolUseId: 'c' },
       { kind: 'text', at: 't4c', text: 'local.yml에\n테스트 주소가 있습니다' },
       { kind: 'gate', at: 't5', text: 'x' },
       { kind: 'prompt', at: 't6', text: '좋아' },
     ]);
-    expect(s.map((x) => `${x.signal}:${x.key}`)).toEqual(['repeat-error:Bash npm install', 'repeat-denial:Bash git push', 'correction:아니 그거 말고 pnpm 써', 'gate:stop-blocked']);
+    expect(s.map((x) => `${x.signal}:${x.key}`)).toEqual(['repeat-error:Bash npm install', 'repeat-denial:Bash git push', 'correction:그거 말고 pnpm 써', 'gate:stop-blocked']);
     expect(s[2]!.evidence.text).toContain('직전: done');
     expect(s[2]!.evidence.text).toContain('→ 이후: Read api/src/main/resources/local.yml → 결론: local.yml에 테스트 주소가 있습니다');
   });
@@ -53,9 +52,9 @@ describe('pure helpers', async () => {
   it('a correction Claude did not act on (no tool use before the next prompt) is not a signal', () => {
     const s = r.signalsFromTimeline('s1', [
       { kind: 'text', at: 't1', text: '테스트 서버 주소는 없습니다' },
-      { kind: 'prompt', at: 't2', text: '아냐 local.yml 보면 있어' },
+      { kind: 'prompt', at: 't2', text: '그거 말고 local.yml 보면 있어' },
       { kind: 'text', at: 't3', text: '네, 알겠습니다' },
-      { kind: 'prompt', at: 't4', text: '아니 다른 거' }, // session ends right after
+      { kind: 'prompt', at: 't4', text: '그거 말고 다른 거' }, // session ends right after
     ]);
     expect(s).toEqual([]);
   });
@@ -153,7 +152,7 @@ describe('ratchet API', () => {
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json().candidate).toMatchObject({ title: 'pnpm 정정', rule: '패키지 매니저는 pnpm' });
     expect(r.json().draft.after).toContain('- 패키지 매니저는 pnpm\n');
-    expect(prompt).toContain('아니 그거 말고 pnpm 써');
+    expect(prompt).toContain('그거 말고 pnpm 써');
     assist.setAssistRunner(async () => 'nope');
     expect((await post(`/api/ratchet/${c.id}/classify`, {})).statusCode).toBe(502);
   });
