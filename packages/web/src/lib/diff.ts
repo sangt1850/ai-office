@@ -13,10 +13,27 @@ function splitLines(s: string): string[] {
   return lines;
 }
 
-/** Line diff using LCS. Fine for config/markdown sized files. */
+/**
+ * Line diff using LCS. The common head and tail are matched first, so a source file with a few edits only
+ * runs LCS over the changed middle.
+ */
 export function diffLines(before: string, after: string): DiffLine[] {
   const a = splitLines(before);
   const b = splitLines(after);
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const out: DiffLine[] = [];
+  for (let k = 0; k < head; k++) out.push({ kind: 'same', text: a[k]!, oldNo: k + 1, newNo: k + 1 });
+  for (const l of lcsDiff(a.slice(head, a.length - tail), b.slice(head, b.length - tail))) {
+    out.push({ ...l, oldNo: l.oldNo === null ? null : l.oldNo + head, newNo: l.newNo === null ? null : l.newNo + head });
+  }
+  for (let k = tail; k > 0; k--) out.push({ kind: 'same', text: a[a.length - k]!, oldNo: a.length - k + 1, newNo: b.length - k + 1 });
+  return out;
+}
+
+function lcsDiff(a: string[], b: string[]): DiffLine[] {
   const n = a.length;
   const m = b.length;
   // Fall back to "replace all" for very large inputs to keep the UI responsive
@@ -66,4 +83,46 @@ export function withContext(lines: DiffLine[], context = 3): Array<DiffLine | { 
 
 export function diffStats(lines: DiffLine[]): { added: number; removed: number } {
   return { added: lines.filter((l) => l.kind === 'add').length, removed: lines.filter((l) => l.kind === 'del').length };
+}
+
+/** One row of a side-by-side diff: the old line on the left, the new one on the right. */
+export interface SideRow { left: DiffLine | null; right: DiffLine | null; changed: boolean }
+export type SideItem = { kind: 'row'; row: SideRow } | { kind: 'gap'; rows: SideRow[] };
+
+/** Pair removed and added lines of each change block into rows. */
+export function sideBySide(lines: DiffLine[]): SideRow[] {
+  const rows: SideRow[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i]!;
+    if (l.kind === 'same') { rows.push({ left: l, right: l, changed: false }); i++; continue; }
+    const dels: DiffLine[] = [];
+    const adds: DiffLine[] = [];
+    while (i < lines.length && lines[i]!.kind !== 'same') {
+      const x = lines[i]!;
+      (x.kind === 'del' ? dels : adds).push(x);
+      i++;
+    }
+    for (let k = 0; k < Math.max(dels.length, adds.length); k++) rows.push({ left: dels[k] ?? null, right: adds[k] ?? null, changed: true });
+  }
+  return rows;
+}
+
+/** Hide long unchanged runs, keeping `context` rows around changes; hidden rows stay in the gap to expand. */
+export function collapseRows(rows: SideRow[], context = 4): SideItem[] {
+  const keep = rows.map(() => false);
+  rows.forEach((r, idx) => {
+    if (!r.changed) return;
+    for (let k = Math.max(0, idx - context); k <= Math.min(rows.length - 1, idx + context); k++) keep[k] = true;
+  });
+  const out: SideItem[] = [];
+  let gap: SideRow[] = [];
+  rows.forEach((r, idx) => {
+    if (keep[idx]) {
+      if (gap.length) { out.push(gap.length <= 2 ? { kind: 'row', row: gap[0]! } : { kind: 'gap', rows: gap }); if (gap.length === 2) out.push({ kind: 'row', row: gap[1]! }); gap = []; }
+      out.push({ kind: 'row', row: r });
+    } else gap.push(r);
+  });
+  if (gap.length) out.push({ kind: 'gap', rows: gap });
+  return out;
 }

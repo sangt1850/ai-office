@@ -39,6 +39,15 @@ if (!live) {
   env.AIOFFICE_FAKE_ASSIST = '1';
 }
 
+// Git account discovery reads a fixture "home", never the developer's real ~/.git-credentials or ~/.ssh
+const fakeHome = path.join(root, 'e2e', '.data', 'fake-home');
+fs.rmSync(fakeHome, { recursive: true, force: true });
+fs.mkdirSync(path.join(fakeHome, '.ssh'), { recursive: true });
+fs.writeFileSync(path.join(fakeHome, '.git-credentials'), 'https://e2euser:SECRETTOKEN123@git.corp.test\n');
+fs.writeFileSync(path.join(fakeHome, '.ssh', 'id_e2e'), 'x');
+fs.writeFileSync(path.join(fakeHome, '.ssh', 'id_e2e.pub'), 'x');
+env.AIOFFICE_GIT_DISCOVER_HOME = fakeHome;
+
 const child = spawn(process.execPath, ['--import', 'tsx/esm', 'src/index.ts'], {
   cwd: path.join(root, 'packages', 'server'),
   env,

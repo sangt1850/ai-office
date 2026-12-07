@@ -6,6 +6,8 @@ import { TerminalPanel } from './TerminalPanel';
 import { StatusHookBanner } from './StatusHookBanner';
 import { HarnessView } from './harness/HarnessView';
 import { RunsView } from './RunsView';
+import { DevServersView } from './ops/DevServersView';
+import { GitPanel } from './git/GitPanel';
 import type { Project } from '@ai-office/shared';
 
 interface Props {
@@ -17,6 +19,8 @@ export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'terminal', label: '터미널' },
   { id: 'harness', label: '하네스' },
   { id: 'runs', label: '실행기록' },
+  { id: 'servers', label: '서버' },
+  { id: 'git', label: 'Git' },
 ];
 
 export function ProjectView({ projectId }: Props) {
@@ -73,6 +77,8 @@ export function ProjectView({ projectId }: Props) {
         </div>
         {tab === 'harness' && project && <div className="h-full"><HarnessView key={projectId} project={project} /></div>}
         {tab === 'runs' && <div className="h-full"><RunsView key={projectId} projectId={projectId} /></div>}
+        {tab === 'servers' && <div className="h-full"><DevServersView key={projectId} projectId={projectId} /></div>}
+        {tab === 'git' && <div className="h-full"><GitPanel key={projectId} projectId={projectId} /></div>}
       </div>
     </div>
   );
