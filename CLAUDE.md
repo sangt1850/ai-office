@@ -30,7 +30,7 @@
 - 경로 하드코딩 금지. 경로는 config, DB 값, `platform/`의 헬퍼에서 `path` 모듈로 조합한다.
 - OS 분기는 `packages/server/src/platform/` 밖에 두지 않는다.
 - Claude Code 내부 형식(훅 입력, transcript, settings 스키마)을 신뢰하지 않는다. 파서는 `src/claude/` 한 곳에 두고 zod로 파싱하며, 모르는 필드·이벤트는 버리지 말고 raw로 보관한다.
-- 범위 밖 기능(사무실 시각화, Slack·웹훅, 오케스트레이션 부활, 에이전트(`.claude/agents`) 관리 부활 등)을 PLAN.md에 없는데 추가하지 않는다. 화면·터미널 테마는 사용자 요청으로 P12에서 들어왔다.
+- 범위 밖 기능(Slack·웹훅, 오케스트레이션 부활, 에이전트(`.claude/agents`) 관리 부활 등)을 PLAN.md에 없는데 추가하지 않는다. 화면·터미널 테마는 사용자 요청으로 P12에서, 오피스 화면(터미널 상태를 캐릭터로 보여주는 living-scene)은 P16에서 들어왔다. 오피스는 상태를 보여주기만 하고 작업을 분배하지 않는다.
 
 ## 구조
 

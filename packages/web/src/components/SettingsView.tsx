@@ -7,22 +7,24 @@ import { api } from '../api/client';
 import type { Account, AccountAuthType, DoctorCheck } from '@ai-office/shared';
 import { requestNotificationPermission } from './Notifier';
 import { SecuritySettings } from './SecuritySettings';
+import { OfficeSettings } from './office/OfficeSettings';
+import { useAppStore } from '../stores/app';
 import {
   ACCENTS, TERMINAL_PRESETS, resolveTerminalTheme,
   type ThemeMode, type TerminalThemeId,
 } from '../lib/themes';
 
-type SettingsTab = 'run' | 'appearance' | 'terminal' | 'account' | 'security' | 'doctor';
-
 export function SettingsView() {
-  const [tab, setTab] = useState<SettingsTab>('run');
+  // Kept in the app store so other screens can open a given tab (e.g. office)
+  const tab = useAppStore((s) => s.settingsTab);
+  const setTab = useAppStore((s) => s.openSettings);
 
   return (
     <div className="flex-1 h-full flex flex-col bg-zinc-900 overflow-hidden">
       {/* Header */}
-      <div className="shrink-0 border-b border-zinc-800 px-6 pt-6 pb-0">
-        <h1 className="text-[18px] font-semibold text-zinc-100 mb-4">설정</h1>
-        <div className="flex gap-1" role="tablist">
+      <div className="screen-bar pl-4 md:pl-6 gap-0">
+        <h1 className="self-center text-[17px] font-semibold text-zinc-100 leading-none mr-4 shrink-0">설정</h1>
+        <div className="flex items-stretch gap-1" role="tablist" aria-label="설정 메뉴">
           <TabButton active={tab === 'run'} onClick={() => setTab('run')}>
             실행 · 알림
           </TabButton>
@@ -31,6 +33,9 @@ export function SettingsView() {
           </TabButton>
           <TabButton active={tab === 'terminal'} onClick={() => setTab('terminal')}>
             터미널 모양
+          </TabButton>
+          <TabButton active={tab === 'office'} onClick={() => setTab('office')}>
+            오피스
           </TabButton>
           <TabButton active={tab === 'account'} onClick={() => setTab('account')}>
             계정
@@ -45,11 +50,12 @@ export function SettingsView() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="flex-1 overflow-y-auto px-4 md:px-6 py-5">
         {tab === 'run' && <RunSettings />}
         {tab === 'doctor' && <DoctorSettings />}
         {tab === 'appearance' && <AppearanceSettings />}
         {tab === 'terminal' && <TerminalSettings />}
+        {tab === 'office' && <OfficeSettings />}
         {tab === 'account' && <AccountSettings />}
         {tab === 'security' && <SecuritySettings />}
       </div>
@@ -63,10 +69,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`px-4 py-2 text-[14px] font-medium rounded-t-md transition-colors
-        ${active
-          ? 'text-zinc-100 bg-zinc-800 border-b-2 border-violet-500'
-          : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50'}`}
+      className="bar-tab"
     >
       {children}
     </button>
@@ -118,16 +121,16 @@ function RunSettings() {
   }
 
   return (
-    <div className="max-w-[640px] space-y-8">
+    <div className="max-w-[720px] space-y-8">
       <section className="space-y-4">
-        <h2 className="text-[15px] font-semibold text-zinc-200">실행</h2>
+        <h2 className="text-[17px] font-semibold text-zinc-200">실행</h2>
         <Field label="터미널 기본 모델">
           <select
             aria-label="터미널 기본 모델"
             value={cfg?.terminalModel ?? ''}
             disabled={!cfg}
             onChange={(e) => void save({ terminalModel: e.target.value })}
-            className="w-full px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-[14px] text-zinc-100"
+            className="field w-full bg-zinc-800"
           >
             {MODEL_CHOICES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
@@ -138,38 +141,40 @@ function RunSettings() {
             value={cfg?.oneshotModel ?? 'haiku'}
             disabled={!cfg}
             onChange={(e) => void save({ oneshotModel: e.target.value })}
-            className="w-full px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-[14px] text-zinc-100"
+            className="field w-full bg-zinc-800"
           >
             <option value="haiku">haiku</option>
             <option value="sonnet">sonnet</option>
           </select>
         </Field>
-        {saved && <p className="text-[12px] text-emerald-400" role="status">{saved}</p>}
-        {error && <p className="text-[12px] text-red-400" role="alert">{error}</p>}
+        {saved && <p className="text-[13px] text-emerald-400" role="status">{saved}</p>}
+        {error && <p className="text-[13px] text-red-400" role="alert">{error}</p>}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-[15px] font-semibold text-zinc-200">알림</h2>
-        <label className="flex items-center gap-2.5 text-[14px] text-zinc-300">
-          <input type="checkbox" checked={notify.waiting} onChange={(e) => updateNotify({ waiting: e.target.checked })} />
-          권한대기 · 입력대기
-        </label>
-        <label className="flex items-center gap-2.5 text-[14px] text-zinc-300">
-          <input type="checkbox" checked={notify.done} onChange={(e) => updateNotify({ done: e.target.checked })} />
-          작업 완료
-        </label>
-        <label className="flex items-center gap-2.5 text-[14px] text-zinc-300">
-          <input type="checkbox" checked={notify.whenVisible} onChange={(e) => updateNotify({ whenVisible: e.target.checked })} />
-          보고 있는 터미널도 알림
-        </label>
-        <label className="flex items-center gap-2.5 text-[14px] text-zinc-300">
-          <input type="checkbox" checked={notify.ops} onChange={(e) => updateNotify({ ops: e.target.checked })} />
-          운영 경고 (PC 과부하 · 디스크 부족 · 서버 다운 · 새 오류)
-        </label>
-        <div className="flex items-center gap-3 text-[13px] text-zinc-400">
+      <section className="space-y-4">
+        <h2 className="text-[17px] font-semibold text-zinc-200">알림</h2>
+        <div className="space-y-1">
+          <label className="flex items-center gap-2.5 min-h-8 md:h-8 py-1 md:py-0 text-[15px] text-zinc-300">
+            <input type="checkbox" checked={notify.waiting} onChange={(e) => updateNotify({ waiting: e.target.checked })} />
+            권한대기 · 입력대기
+          </label>
+          <label className="flex items-center gap-2.5 min-h-8 md:h-8 py-1 md:py-0 text-[15px] text-zinc-300">
+            <input type="checkbox" checked={notify.done} onChange={(e) => updateNotify({ done: e.target.checked })} />
+            작업 완료
+          </label>
+          <label className="flex items-center gap-2.5 min-h-8 md:h-8 py-1 md:py-0 text-[15px] text-zinc-300">
+            <input type="checkbox" checked={notify.whenVisible} onChange={(e) => updateNotify({ whenVisible: e.target.checked })} />
+            보고 있는 터미널도 알림
+          </label>
+          <label className="flex items-center gap-2.5 min-h-8 md:h-8 py-1 md:py-0 text-[15px] text-zinc-300">
+            <input type="checkbox" checked={notify.ops} onChange={(e) => updateNotify({ ops: e.target.checked })} />
+            운영 경고 (PC 과부하 · 디스크 부족 · 서버 다운 · 새 오류)
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[14px] text-zinc-400">
           <span data-testid="notify-permission">브라우저 알림 권한: {permText(perm)}</span>
           {perm === 'default' && (
-            <button onClick={() => void requestNotificationPermission().then((p) => setPerm(p))} className="px-3 py-1 rounded-md bg-zinc-700 hover:bg-zinc-600 text-zinc-100">허용 요청</button>
+            <button onClick={() => void requestNotificationPermission().then((p) => setPerm(p))} className="btn btn-sm bg-zinc-700 hover:bg-zinc-600 text-zinc-100">허용 요청</button>
           )}
         </div>
       </section>
@@ -188,19 +193,19 @@ function DoctorSettings() {
   };
   useEffect(run, []);
   return (
-    <div className="max-w-[640px] space-y-3">
+    <div className="max-w-[720px] space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold text-zinc-200">환경 점검</h2>
-        <button onClick={run} disabled={loading} className="px-3 py-1.5 rounded-md bg-zinc-700 hover:bg-zinc-600 text-[13px] text-zinc-100 disabled:opacity-40">{loading ? '점검 중…' : '다시 점검'}</button>
+        <h2 className="text-[17px] font-semibold text-zinc-200">환경 점검</h2>
+        <button onClick={run} disabled={loading} className="btn bg-zinc-700 hover:bg-zinc-600 text-zinc-100">{loading ? '점검 중…' : '다시 점검'}</button>
       </div>
       <ul className="divide-y divide-zinc-800 border border-zinc-800 rounded-lg">
         {data?.checks.map((c) => (
-          <li key={c.name} className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]" data-testid={`doctor-${c.name}`}>
-            <span className="text-zinc-300">{DOCTOR_NAMES[c.name] ?? c.name}</span>
+          <li key={c.name} className="flex items-center justify-between gap-4 px-4 py-2.5 text-[14px]" data-testid={`doctor-${c.name}`}>
+            <span className="text-zinc-300 shrink-0">{DOCTOR_NAMES[c.name] ?? c.name}</span>
             <span className={`text-right break-all ${!c.ok ? 'text-red-400' : c.detail.endsWith('주의') ? 'text-amber-300' : 'text-emerald-400'}`}>{c.detail}</span>
           </li>
         ))}
-        {!data && <li className="px-4 py-3 text-[13px] text-zinc-500">{loading ? '점검 중…' : '서버에 연결할 수 없습니다'}</li>}
+        {!data && <li className="px-4 py-2.5 text-[14px] text-zinc-400">{loading ? '점검 중…' : '서버에 연결할 수 없습니다'}</li>}
       </ul>
     </div>
   );
@@ -231,9 +236,9 @@ function AppearanceSettings() {
   const { appearance, updateAppearance } = useSettingsStore();
 
   return (
-    <div className="max-w-md space-y-6" data-testid="appearance-settings">
+    <div className="max-w-[720px] space-y-4" data-testid="appearance-settings">
       <Field label="화면 테마">
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="화면 테마">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2" role="radiogroup" aria-label="화면 테마">
           {MODE_OPTIONS.map((m) => {
             const on = appearance.mode === m.value;
             return (
@@ -246,8 +251,8 @@ function AppearanceSettings() {
                 className={`rounded-lg border px-3 py-2.5 text-left transition-colors
                   ${on ? 'border-violet-500 bg-violet-950/40' : 'border-zinc-700 bg-zinc-800 hover:border-zinc-500'}`}
               >
-                <div className="text-[14px] font-medium text-zinc-100">{m.label}</div>
-                <div className="text-[12px] text-zinc-500">{m.hint}</div>
+                <div className="text-[15px] font-medium text-zinc-100">{m.label}</div>
+                <div className="text-[13px] text-zinc-400">{m.hint}</div>
               </button>
             );
           })}
@@ -255,7 +260,7 @@ function AppearanceSettings() {
       </Field>
 
       <Field label="포인트 색">
-        <div className="flex gap-2" role="radiogroup" aria-label="포인트 색">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="포인트 색">
           {ACCENTS.map((a) => {
             const on = appearance.accent === a.id;
             return (
@@ -275,7 +280,7 @@ function AppearanceSettings() {
         </div>
       </Field>
 
-      <p className="text-[13px] text-zinc-500 leading-relaxed">
+      <p className="text-[14px] text-zinc-400 leading-relaxed">
         터미널 색상은 <span className="text-zinc-300">터미널 모양</span> 탭에서 따로 고릅니다.
         이 브라우저에만 저장되며, 다른 기기에서 접속하면 그 기기에서 다시 고르면 됩니다.
       </p>
@@ -288,13 +293,13 @@ function TerminalSettings() {
   const preview = resolveTerminalTheme(appearance.terminalTheme, resolvedTheme);
 
   return (
-    <div className="max-w-md space-y-5">
+    <div className="max-w-[720px] space-y-4">
       <Field label="색상 테마">
         <select
           value={appearance.terminalTheme}
           onChange={(e) => updateAppearance({ terminalTheme: e.target.value as TerminalThemeId })}
           data-testid="terminal-theme-select"
-          className="w-full h-8 px-2 rounded-md bg-zinc-800 border border-zinc-700 text-zinc-200 text-[13px] outline-none focus:border-zinc-500"
+          className="field w-full bg-zinc-800 text-zinc-200 focus:border-zinc-500"
         >
           <option value="auto">화면 테마 따라가기</option>
           {Object.entries(TERMINAL_PRESETS).map(([id, p]) => (
@@ -302,7 +307,7 @@ function TerminalSettings() {
           ))}
         </select>
         {resolvedTheme === 'light' || TERMINAL_PRESETS[appearance.terminalTheme as keyof typeof TERMINAL_PRESETS]?.light ? (
-          <p className="mt-1.5 text-[12px] text-zinc-500">
+          <p className="mt-1.5 text-[13px] text-zinc-400">
             밝은 배경에서 Claude Code 글자가 흐리면 터미널에서 <code className="text-zinc-300">/theme</code>으로 Claude Code 쪽 테마도 라이트로 바꿔 주세요.
           </p>
         ) : null}
@@ -312,7 +317,7 @@ function TerminalSettings() {
         <select
           value={terminal.fontFamily}
           onChange={(e) => updateTerminal({ fontFamily: e.target.value })}
-          className="w-full h-8 px-2 rounded-md bg-zinc-800 border border-zinc-700 text-zinc-200 text-[13px] outline-none focus:border-zinc-500"
+          className="field w-full bg-zinc-800 text-zinc-200 focus:border-zinc-500"
         >
           {FONT_OPTIONS.map((f) => (
             <option key={f.value} value={f.value}>{f.label}</option>
@@ -321,36 +326,36 @@ function TerminalSettings() {
       </Field>
 
       <Field label="글자 크기">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 h-8">
           <input
             type="range" min={10} max={24} step={1}
             value={terminal.fontSize}
             onChange={(e) => updateTerminal({ fontSize: Number(e.target.value) })}
             className="flex-1 accent-violet-500"
           />
-          <span className="text-[13px] text-zinc-300 w-8 text-right tabular-nums">
+          <span className="text-[14px] text-zinc-300 w-8 text-right tabular-nums">
             {terminal.fontSize}
           </span>
         </div>
       </Field>
 
       <Field label="줄 높이">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 h-8">
           <input
             type="range" min={1.0} max={2.0} step={0.1}
             value={terminal.lineHeight}
             onChange={(e) => updateTerminal({ lineHeight: Number(e.target.value) })}
             className="flex-1 accent-violet-500"
           />
-          <span className="text-[13px] text-zinc-300 w-8 text-right tabular-nums">
+          <span className="text-[14px] text-zinc-300 w-8 text-right tabular-nums">
             {terminal.lineHeight.toFixed(1)}
           </span>
         </div>
       </Field>
 
       {/* Preview */}
-      <div className="rounded-lg border border-zinc-700 p-3 overflow-hidden" style={{ backgroundColor: preview.background }} data-testid="terminal-preview">
-        <div className="text-[12px] mb-2" style={{ color: preview.brightBlack }}>미리보기</div>
+      <div className="rounded-lg border border-zinc-700 p-4 overflow-hidden" style={{ backgroundColor: preview.background }} data-testid="terminal-preview">
+        <div className="text-[13px] mb-2" style={{ color: preview.brightBlack }}>미리보기</div>
         <div
           style={{
             fontFamily: terminal.fontFamily,
@@ -374,7 +379,7 @@ function TerminalSettings() {
 
       <button
         onClick={resetTerminal}
-        className="text-[13px] text-zinc-500 hover:text-zinc-300 transition-colors"
+        className="text-[14px] text-zinc-400 hover:text-zinc-300 transition-colors"
       >
         기본값으로 초기화
       </button>
@@ -554,18 +559,18 @@ function AccountSettings() {
   }
 
   if (loading) {
-    return <div className="text-[14px] text-zinc-500">로딩 중...</div>;
+    return <div className="text-[14px] text-zinc-400">로딩 중...</div>;
   }
 
   return (
-    <div className="max-w-lg space-y-4">
+    <div className="max-w-[720px] space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-[14px] font-medium text-zinc-300">
+        <span className="text-[15px] font-medium text-zinc-300">
           등록된 계정 ({accounts.length})
         </span>
         <button
           onClick={startAdd}
-          className="px-3 py-1.5 rounded-md bg-zinc-700 hover:bg-zinc-600 text-zinc-200 text-[13px] font-medium transition-colors"
+          className="btn bg-zinc-700 hover:bg-zinc-600 text-zinc-200"
         >
           + 계정 추가
         </button>
@@ -573,19 +578,19 @@ function AccountSettings() {
 
       {/* Detected logins banner */}
       {detected.length > 0 && (
-        <div className="p-3 rounded-lg border border-green-800/50 bg-green-900/20 space-y-2">
-          <div className="text-[13px] text-green-400 font-medium">
+        <div className="p-4 rounded-lg border border-green-800/50 bg-green-900/20 space-y-3">
+          <div className="text-[14px] text-green-400 font-medium">
             로그인된 Claude 계정이 감지되었습니다
           </div>
           {detected.map((d) => (
-            <div key={d.configDir} className="flex items-center justify-between gap-3">
+            <div key={d.configDir} className="flex flex-wrap md:flex-nowrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className="text-[13px] text-zinc-200 font-medium">{d.suggestedName}</span>
-                <span className="text-[12px] text-zinc-500 font-mono ml-2">{d.configDir}</span>
+                <span className="text-[14px] text-zinc-200 font-medium">{d.suggestedName}</span>
+                <span className="text-[13px] text-zinc-400 font-mono ml-2 break-all">{d.configDir}</span>
               </div>
               <button
                 onClick={() => handleImportLogin(d)}
-                className="px-3 py-1 rounded-md bg-green-700 hover:bg-green-600 text-white text-[12px] font-medium transition-colors shrink-0"
+                className="btn btn-sm bg-green-700 hover:bg-green-600 text-white"
               >
                 가져오기
               </button>
@@ -595,7 +600,7 @@ function AccountSettings() {
       )}
 
       {accounts.length === 0 && !showForm && detected.length === 0 && (
-        <div className="py-8 text-center text-[14px] text-zinc-500">
+        <div className="py-8 text-center text-[14px] text-zinc-400">
           등록된 계정이 없습니다. 계정을 추가하면 프로젝트에서 사용할 수 있습니다.
         </div>
       )}
@@ -605,17 +610,17 @@ function AccountSettings() {
         {accounts.map((a) => (
           <div
             key={a.id}
-            className="flex items-center gap-3 px-4 py-3 rounded-lg border border-zinc-700 bg-zinc-800/50"
+            className="flex flex-wrap md:flex-nowrap items-center gap-3 px-4 py-3 rounded-lg border border-zinc-700 bg-zinc-800/50"
           >
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-[14px] font-medium text-zinc-200">{a.name}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[15px] font-medium text-zinc-200 min-w-0 break-words">{a.name}</span>
                 {a.isDefault && (
-                  <span className="text-[11px] text-violet-400 bg-violet-900/30 px-1.5 py-0.5 rounded">
+                  <span className="badge text-violet-400 bg-violet-900/30">
                     기본
                   </span>
                 )}
-                <span className={`text-[11px] px-1.5 py-0.5 rounded ${
+                <span className={`badge ${
                   a.authType === 'login'
                     ? 'text-green-400 bg-green-900/30'
                     : 'text-blue-400 bg-blue-900/30'
@@ -623,31 +628,31 @@ function AccountSettings() {
                   {a.authType === 'login' ? '로그인' : 'API Key'}
                 </span>
               </div>
-              <span className="text-[13px] text-zinc-500 font-mono">
+              <span className="block mt-1 text-[13px] text-zinc-400 font-mono truncate">
                 {a.authType === 'login'
                   ? (a.configDir || '~/.claude')
                   : a.apiKey}
               </span>
             </div>
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1 shrink-0 ml-auto md:ml-0">
               {!a.isDefault && (
                 <button
                   onClick={() => handleSetDefault(a.id)}
                   title="기본 계정으로 설정"
-                  className="px-2 py-1 rounded text-[12px] text-zinc-500 hover:text-zinc-200 hover:bg-zinc-700 transition-colors"
+                  className="btn btn-sm text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700"
                 >
                   기본
                 </button>
               )}
               <button
                 onClick={() => startEdit(a)}
-                className="px-2 py-1 rounded text-[12px] text-zinc-500 hover:text-zinc-200 hover:bg-zinc-700 transition-colors"
+                className="btn btn-sm text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700"
               >
                 편집
               </button>
               <button
                 onClick={() => handleDelete(a.id)}
-                className="px-2 py-1 rounded text-[12px] text-red-500 hover:text-red-400 hover:bg-zinc-700 transition-colors"
+                className="btn btn-sm text-red-500 hover:text-red-400 hover:bg-zinc-700"
               >
                 삭제
               </button>
@@ -658,13 +663,13 @@ function AccountSettings() {
 
       {/* Inline form */}
       {showForm && (
-        <div className="p-4 rounded-lg border border-zinc-600 bg-zinc-800 space-y-3">
-          <div className="text-[14px] font-medium text-zinc-200">
+        <div className="p-4 rounded-lg border border-zinc-600 bg-zinc-800 space-y-4">
+          <div className="text-[15px] font-semibold text-zinc-200">
             {editId ? '계정 편집' : '계정 추가'}
           </div>
 
           {error && (
-            <div className="px-3 py-2 rounded-md bg-red-900/40 border border-red-800 text-[13px] text-red-400">
+            <div className="px-3 py-2 rounded-md bg-red-900/40 border border-red-800 text-[14px] text-red-400">
               {error}
             </div>
           )}
@@ -676,7 +681,7 @@ function AccountSettings() {
               onChange={(e) => setFormName(e.target.value)}
               placeholder="회사 클로드"
               disabled={!!loginPtyId}
-              className="w-full px-3 py-2 rounded-md border border-zinc-700 text-[14px] text-zinc-100 bg-zinc-900 outline-none focus:border-zinc-500 placeholder-zinc-600 disabled:opacity-50"
+              className="field w-full bg-zinc-900 focus:border-zinc-500"
             />
           </Field>
 
@@ -707,20 +712,20 @@ function AccountSettings() {
                   value={formApiKey}
                   onChange={(e) => setFormApiKey(e.target.value)}
                   placeholder="sk-ant-..."
-                  className="w-full px-3 py-2 rounded-md border border-zinc-700 text-[14px] text-zinc-100 bg-zinc-900 outline-none focus:border-zinc-500 placeholder-zinc-600 font-mono"
+                  className="field w-full bg-zinc-900 focus:border-zinc-500 font-mono"
                 />
               </Field>
-              <div className="flex gap-2 pt-1">
+              <div className="flex gap-2">
                 <button
                   onClick={() => setShowForm(false)}
-                  className="px-4 py-2 rounded-md border border-zinc-700 text-[13px] text-zinc-300 hover:bg-zinc-700 transition-colors"
+                  className="btn border border-zinc-700 text-zinc-300 hover:bg-zinc-700"
                 >
                   취소
                 </button>
                 <button
                   onClick={handleSave}
                   disabled={saving}
-                  className="px-4 py-2 rounded-md bg-violet-600 hover:bg-violet-500 text-white text-[13px] font-medium transition-colors disabled:opacity-50"
+                  className="btn btn-accent"
                 >
                   {saving ? '저장 중...' : '저장'}
                 </button>
@@ -729,10 +734,10 @@ function AccountSettings() {
           )}
 
           {formAuthType === 'login' && !loginPtyId && !loginDone && (
-            <div className="flex gap-2 pt-1">
+            <div className="flex gap-2">
               <button
                 onClick={() => setShowForm(false)}
-                className="px-4 py-2 rounded-md border border-zinc-700 text-[13px] text-zinc-300 hover:bg-zinc-700 transition-colors"
+                className="btn border border-zinc-700 text-zinc-300 hover:bg-zinc-700"
               >
                 취소
               </button>
@@ -740,14 +745,14 @@ function AccountSettings() {
                 <button
                   onClick={handleSave}
                   disabled={saving}
-                  className="px-4 py-2 rounded-md bg-violet-600 hover:bg-violet-500 text-white text-[13px] font-medium transition-colors disabled:opacity-50"
+                  className="btn btn-accent"
                 >
                   {saving ? '저장 중...' : '저장'}
                 </button>
               ) : (
                 <button
                   onClick={handleStartLogin}
-                  className="px-4 py-2 rounded-md bg-green-700 hover:bg-green-600 text-white text-[13px] font-medium transition-colors"
+                  className="btn bg-green-700 hover:bg-green-600 text-white"
                 >
                   로그인 시작
                 </button>
@@ -756,8 +761,8 @@ function AccountSettings() {
           )}
 
           {formAuthType === 'login' && loginPtyId && (
-            <div className="space-y-2">
-              <div className="text-[13px] text-zinc-400">
+            <div className="space-y-3">
+              <div className="text-[14px] text-zinc-400">
                 아래 터미널에서 로그인을 완료하세요. 브라우저가 자동으로 열립니다.
               </div>
               <LoginTerminal
@@ -766,7 +771,7 @@ function AccountSettings() {
               />
               <button
                 onClick={handleCancelLogin}
-                className="px-4 py-2 rounded-md border border-zinc-700 text-[13px] text-red-400 hover:bg-zinc-700 transition-colors"
+                className="btn border border-zinc-700 text-red-400 hover:bg-zinc-700"
               >
                 취소
               </button>
@@ -896,18 +901,18 @@ function AuthTypeButton({ active, onClick, label, desc, disabled }: {
         ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
         ${active
           ? 'border-violet-500/50 bg-violet-900/20 text-violet-300'
-          : 'border-zinc-700 bg-zinc-900/50 text-zinc-500 hover:border-zinc-600 hover:text-zinc-300'}`}
+          : 'border-zinc-700 bg-zinc-900/50 text-zinc-400 hover:border-zinc-600 hover:text-zinc-300'}`}
     >
-      <span className="text-[13px] font-medium">{label}</span>
-      <span className="text-[11px] opacity-70">{desc}</span>
+      <span className="text-[14px] font-medium">{label}</span>
+      <span className="text-[12px] opacity-70">{desc}</span>
     </button>
   );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5">
-      <label className="text-[13px] text-zinc-400">{label}</label>
+    <div>
+      <label className="field-label">{label}</label>
       {children}
     </div>
   );

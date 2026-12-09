@@ -83,6 +83,42 @@ function loadAppearance(): AppearanceSettings {
   return { ...APPEARANCE_DEFAULTS };
 }
 
+export type OfficeTheme = 'office' | 'dog' | 'cat';
+export type OfficeTime = 'auto' | 'day' | 'night';
+/** 'system' follows prefers-reduced-motion (Windows "animation effects" off → still) */
+export type OfficeMotion = 'on' | 'system' | 'off';
+
+export interface OfficeSettings {
+  theme: OfficeTheme;
+  time: OfficeTime;
+  /** 'all', or the ids of the projects whose terminals get a character */
+  projects: 'all' | string[];
+  /** Name tag over a character: project only, or project · terminal */
+  label: 'project' | 'project-terminal';
+  motion: OfficeMotion;
+}
+
+const OFFICE_DEFAULTS: OfficeSettings = { theme: 'office', time: 'auto', projects: 'all', label: 'project-terminal', motion: 'on' };
+const OFFICE_KEY = 'ai-office:settings:office';
+
+function loadOffice(): OfficeSettings {
+  try {
+    const raw = localStorage.getItem(OFFICE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw) as Record<string, unknown>;
+      const theme = p['theme'], time = p['time'], projects = p['projects'], label = p['label'], motion = p['motion'];
+      return {
+        theme: theme === 'office' || theme === 'dog' || theme === 'cat' ? theme : OFFICE_DEFAULTS.theme,
+        time: time === 'auto' || time === 'day' || time === 'night' ? time : OFFICE_DEFAULTS.time,
+        projects: Array.isArray(projects) ? projects.filter((x): x is string => typeof x === 'string') : 'all',
+        label: label === 'project' || label === 'project-terminal' ? label : OFFICE_DEFAULTS.label,
+        motion: motion === 'on' || motion === 'system' || motion === 'off' ? motion : OFFICE_DEFAULTS.motion,
+      };
+    }
+  } catch { /* ignore */ }
+  return { ...OFFICE_DEFAULTS };
+}
+
 function systemPrefersLight(): boolean {
   try { return window.matchMedia('(prefers-color-scheme: light)').matches; } catch { return false; }
 }
@@ -96,7 +132,13 @@ function applyAppearance(a: AppearanceSettings, resolved: ResolvedTheme): void {
   const root = document.documentElement;
   root.dataset['theme'] = resolved;
   root.style.colorScheme = resolved;
-  for (const [k, v] of Object.entries(themeVariables(resolved, a.accent))) root.style.setProperty(k, v);
+  const vars = themeVariables(resolved, a.accent);
+  // Light mode overrides every palette shade; dark mode sets only a few. Drop palette
+  // overrides the new theme doesn't set, or light colors linger after switching back to dark.
+  for (const k of Array.from(root.style)) {
+    if (k.startsWith('--color-') && !(k in vars)) root.style.removeProperty(k);
+  }
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   const term = resolveTerminalTheme(a.terminalTheme, resolved);
   root.style.setProperty('--term-bg', term.background);
   root.style.setProperty('--term-fg', term.foreground);
@@ -106,6 +148,8 @@ interface SettingsState {
   terminal: TerminalSettings;
   notify: NotifySettings;
   appearance: AppearanceSettings;
+  office: OfficeSettings;
+  updateOffice(patch: Partial<OfficeSettings>): void;
   /** Resolved app theme (mode 'system' follows the OS) */
   resolvedTheme: ResolvedTheme;
   updateAppearance(patch: Partial<AppearanceSettings>): void;
@@ -123,6 +167,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   terminal: load(),
   notify: loadNotify(),
   appearance: initialAppearance,
+  office: loadOffice(),
+  updateOffice: (patch) =>
+    set((s) => {
+      const next = { ...s.office, ...patch };
+      try { localStorage.setItem(OFFICE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return { office: next };
+    }),
   resolvedTheme: initialResolved,
   updateAppearance: (patch) => {
     const next = { ...get().appearance, ...patch };

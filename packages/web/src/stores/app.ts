@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { groupOf, type NavGroup } from '../lib/nav';
 
-export type ProjectTab = 'terminal' | 'harness' | 'runs' | 'servers' | 'git';
-export type AppView = 'project' | 'settings' | 'global' | 'proposals' | 'health'
+export type ProjectTab = 'terminal' | 'harness' | 'runs' | 'servers' | 'git' | 'docs';
+export type AppView = 'project' | 'settings' | 'office' | 'global' | 'proposals' | 'health'
   | 'dashboard' | 'system' | 'devservers' | 'probes' | 'git' | 'issues';
+export type SettingsTab = 'run' | 'appearance' | 'terminal' | 'office' | 'account' | 'security' | 'doctor';
 export type HarnessSection = 'overview' | 'memory' | 'skills' | 'settings' | 'hooks' | 'history' | 'bootstrap';
 
 interface AppState {
@@ -22,11 +23,17 @@ interface AppState {
   openHarness(section: HarnessSection, focus?: string | null): void;
   setProject(id: string | null): void;
   setCurrentView(view: AppView): void;
+  /** Settings tab to show when the settings screen opens */
+  settingsTab: SettingsTab;
+  openSettings(tab: SettingsTab): void;
   /** Last tab opened in each sidebar menu, so reopening a menu returns to it */
   groupView: Record<NavGroup, AppView>;
   openGroup(group: NavGroup): void;
   setActiveTab(tab: ProjectTab): void;
   toggleSidebar(): void;
+  /** Phone layout: the sidebar drawer is open (UI state only). */
+  drawerOpen: boolean;
+  setDrawerOpen(open: boolean): void;
   setActiveTerminal(projectId: string, ptyId: string | null): void;
   /** Jump to a project terminal (used by notifications). */
   openTerminal(projectId: string, ptyId: string): void;
@@ -56,10 +63,14 @@ export const useAppStore = create<AppState>((set) => ({
     const g = groupOf(view);
     return g ? { currentView: view, groupView: { ...s.groupView, [g]: view } } : { currentView: view };
   }),
+  settingsTab: 'run',
+  openSettings: (tab) => set({ currentView: 'settings', settingsTab: tab }),
   groupView: { ops: 'dashboard', harness: 'global' },
   openGroup: (group) => set((s) => ({ currentView: s.groupView[group] })),
   setActiveTab: (tab) => set({ activeTab: tab }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+  drawerOpen: false,
+  setDrawerOpen: (open) => set({ drawerOpen: open }),
   setActiveTerminal: (projectId, ptyId) =>
     set((s) => {
       const next = { ...s.activeTerminal };
