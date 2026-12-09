@@ -1,0 +1,185 @@
+{
+ "cell": [
+  28,
+  40
+ ],
+ "anchor_in_cell": [
+  14,
+  31
+ ],
+ "note": "앵커=발 아래 바닥점. 모든 스프라이트는 왼쪽을 봄(_f: 왼쪽 아래 ↙, _b: 왼쪽 위 ↖). 오른쪽 방향은 좌우 반전.",
+ "rows": {
+  "stand_f": {
+   "row": 0,
+   "frames": 3
+  },
+  "stand_b": {
+   "row": 1,
+   "frames": 3
+  },
+  "walk_f": {
+   "row": 2,
+   "frames": 4
+  },
+  "walk_b": {
+   "row": 3,
+   "frames": 4
+  },
+  "run_f": {
+   "row": 4,
+   "frames": 4
+  },
+  "run_b": {
+   "row": 5,
+   "frames": 4
+  },
+  "lie_f": {
+   "row": 6,
+   "frames": 1
+  },
+  "sleep_f": {
+   "row": 7,
+   "frames": 2
+  },
+  "eat_f": {
+   "row": 8,
+   "frames": 2
+  },
+  "bark_f": {
+   "row": 9,
+   "frames": 2
+  },
+  "jump_f": {
+   "row": 10,
+   "frames": 1
+  },
+  "belly_f": {
+   "row": 11,
+   "frames": 1
+  },
+  "tug_f": {
+   "row": 12,
+   "frames": 2
+  }
+ },
+ "fps": {
+  "stand": 2.5,
+  "walk": 7,
+  "run": 10,
+  "sit": 1.5,
+  "sleep": 1.2,
+  "eat": 3,
+  "bark": 3,
+  "tug": 4
+ },
+ "breeds": {
+  "shiba": "point",
+  "husky": "point",
+  "beagle": "flop",
+  "dalmatian": "flop",
+  "maltese": "flop",
+  "golden": "flop",
+  "pomeranian": "point",
+  "blacklab": "flop",
+  "jindo": "point",
+  "poodle": "flop"
+ },
+ "nose": {
+  "point": {
+   "stand_f": [
+    -10,
+    -14
+   ],
+   "stand_b": null,
+   "walk_f": [
+    -10,
+    -14
+   ],
+   "walk_b": null,
+   "run_f": [
+    -10,
+    -14
+   ],
+   "run_b": [
+    -10,
+    -23
+   ],
+   "lie_f": [
+    -10,
+    -7
+   ],
+   "sleep_f": [
+    -10,
+    -1
+   ],
+   "eat_f": [
+    -8,
+    -1
+   ],
+   "bark_f": [
+    -10,
+    -16
+   ],
+   "jump_f": [
+    -10,
+    -22
+   ],
+   "belly_f": [
+    -10,
+    -3
+   ],
+   "tug_f": [
+    -10,
+    -13
+   ]
+  },
+  "flop": {
+   "stand_f": [
+    -10,
+    -14
+   ],
+   "stand_b": null,
+   "walk_f": [
+    -10,
+    -14
+   ],
+   "walk_b": null,
+   "run_f": [
+    -10,
+    -14
+   ],
+   "run_b": [
+    -10,
+    -23
+   ],
+   "lie_f": [
+    -10,
+    -7
+   ],
+   "sleep_f": [
+    -10,
+    -1
+   ],
+   "eat_f": [
+    -8,
+    -1
+   ],
+   "bark_f": [
+    -10,
+    -16
+   ],
+   "jump_f": [
+    -10,
+    -22
+   ],
+   "belly_f": [
+    -10,
+    -3
+   ],
+   "tug_f": [
+    -10,
+    -13
+   ]
+  }
+ }
+}

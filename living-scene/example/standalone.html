@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>Living Scene 미리보기</title>
+<body style="margin:0;background:#222">
+<canvas id="c" style="display:block;width:100vw;height:100vh"></canvas>
+<script type="module">
+  import { createLivingScene } from '../src/scene-engine.js';
+  const theme = location.hash.slice(1) || 'dog';   // #office / #dog / #cat
+  window.scene = createLivingScene(document.getElementById('c'), { theme, demo: true });
+</script>
+</body></html>

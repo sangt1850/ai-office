@@ -1,0 +1,86 @@
+{
+ "cell": [
+  25,
+  36
+ ],
+ "anchor_in_cell": [
+  12,
+  28
+ ],
+ "note": "앵커=발 아래 바닥점. 모든 스프라이트는 왼쪽을 봄(_f ↙, _b ↖). 오른쪽은 좌우 반전.",
+ "rows": {
+  "stand_f": {
+   "row": 0,
+   "frames": 3
+  },
+  "stand_b": {
+   "row": 1,
+   "frames": 3
+  },
+  "walk_f": {
+   "row": 2,
+   "frames": 4
+  },
+  "walk_b": {
+   "row": 3,
+   "frames": 4
+  },
+  "sit_f": {
+   "row": 4,
+   "frames": 3
+  },
+  "sit_b": {
+   "row": 5,
+   "frames": 3
+  },
+  "loaf_f": {
+   "row": 6,
+   "frames": 1
+  },
+  "sleep_f": {
+   "row": 7,
+   "frames": 2
+  },
+  "sprawl_f": {
+   "row": 8,
+   "frames": 1
+  },
+  "drink_f": {
+   "row": 9,
+   "frames": 2
+  },
+  "pounce_f": {
+   "row": 10,
+   "frames": 2
+  },
+  "scratch_f": {
+   "row": 11,
+   "frames": 2
+  },
+  "scratch_b": {
+   "row": 12,
+   "frames": 2
+  }
+ },
+ "fps": {
+  "stand": 2,
+  "walk": 7,
+  "sit": 1.5,
+  "sleep": 1.2,
+  "drink": 3,
+  "pounce": 3,
+  "scratch": 4
+ },
+ "cats": [
+  "black",
+  "orange_tabby",
+  "siamese",
+  "grey_tabby",
+  "white",
+  "brown_tabby",
+  "russian_blue",
+  "cream",
+  "tuxedo",
+  "calico"
+ ]
+}
