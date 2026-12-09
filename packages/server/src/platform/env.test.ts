@@ -29,6 +29,16 @@ describe('ptyEnv', () => {
     expect(ptyEnv({ COLORTERM: '24bit' }).COLORTERM).toBe('24bit');
   });
 
+  it('sets UTF-8 defaults for DB clients and Python, but keeps values the user set', () => {
+    delete process.env.PGCLIENTENCODING;
+    process.env.NLS_LANG = 'AMERICAN_AMERICA.KO16MSWIN949';
+    const env = ptyEnv();
+    expect(env.PGCLIENTENCODING).toBe('UTF8');
+    expect(env.PYTHONUTF8).toBe('1');
+    expect(env.PYTHONIOENCODING).toBe('utf-8');
+    expect(env.NLS_LANG).toBe('AMERICAN_AMERICA.KO16MSWIN949');
+  });
+
   it('leaves childEnv (oneshot) untouched', () => {
     process.env.NO_COLOR = '1';
     expect(childEnv().NO_COLOR).toBe('1');

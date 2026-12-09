@@ -5,6 +5,7 @@ import { getDb } from '../db/index.js';
 import { spawnClaudePty, type IPty } from '../platform/index.js';
 import { eventBus } from '../event-bus.js';
 import { getDataDir } from '../config.js';
+import { readLoginIdentity } from '../claude/login-identity.js';
 import type { Account, AccountAuthType } from '@ai-office/shared';
 
 function rowToAccount(row: Record<string, unknown>): Account {
@@ -135,9 +136,23 @@ export function getProjectAccountEnv(projectId: string): Record<string, string> 
   return getAccountEnv(account);
 }
 
+function homeDir(): string {
+  return process.env['USERPROFILE'] ?? process.env['HOME'] ?? '';
+}
+
 function defaultClaudeConfigDir(): string {
-  const home = process.env['USERPROFILE'] ?? process.env['HOME'] ?? '';
-  return path.join(home, '.claude');
+  return path.join(homeDir(), '.claude');
+}
+
+function normalizeDir(dir: string): string {
+  return path.resolve(dir).replace(/\\/g, '/').replace(/\/+$/, '');
+}
+
+/** Which login a config dir holds (null when unknown). */
+function loginIdentityOf(configDir: string): string | null {
+  const isDefault = normalizeDir(configDir) === normalizeDir(defaultClaudeConfigDir());
+  const claudeJson = isDefault ? path.join(homeDir(), '.claude.json') : path.join(configDir, '.claude.json');
+  return readLoginIdentity(claudeJson);
 }
 
 export function getAccountEnv(account: Account): Record<string, string> {
@@ -170,8 +185,14 @@ export interface DetectedLogin {
 
 export function detectLogins(): DetectedLogin[] {
   const results: DetectedLogin[] = [];
-  const existingAccounts = listAccounts();
-  const importedDirs = new Set(existingAccounts.filter(a => a.authType === 'login').map(a => a.configDir));
+  const loginAccounts = listAccounts().filter(a => a.authType === 'login' && a.configDir);
+  const importedDirs = new Set(loginAccounts.map(a => normalizeDir(a.configDir!)));
+  // The same login can sit in several dirs (~/.claude, leftovers of deleted
+  // accounts), so a login counts as imported by identity as well as by path.
+  const importedIdentities = new Set(
+    loginAccounts.map(a => loginIdentityOf(a.configDir!)).filter((v): v is string => v !== null),
+  );
+  const seenIdentities = new Set<string>();
 
   // Scan known locations
   const dirsToCheck: string[] = [];
@@ -201,6 +222,13 @@ export function detectLogins(): DetectedLogin[] {
       const oauth = raw['claudeAiOauth'] as Record<string, unknown> | undefined;
       if (!oauth?.['accessToken']) continue;
 
+      const identity = loginIdentityOf(dir);
+      // Show each login once, preferring the first dir scanned (~/.claude)
+      if (identity) {
+        if (seenIdentities.has(identity)) continue;
+        seenIdentities.add(identity);
+      }
+
       const subscriptionType = (oauth['subscriptionType'] as string) ?? 'unknown';
       const rateLimitTier = (oauth['rateLimitTier'] as string) ?? '';
       const normalizedDir = dir.replace(/\\/g, '/');
@@ -219,7 +247,7 @@ export function detectLogins(): DetectedLogin[] {
         subscriptionType,
         rateLimitTier,
         suggestedName,
-        alreadyImported: importedDirs.has(normalizedDir) || importedDirs.has(dir),
+        alreadyImported: importedDirs.has(normalizeDir(dir)) || (identity !== null && importedIdentities.has(identity)),
       });
     } catch { /* ignore parse errors */ }
   }

@@ -10,9 +10,8 @@ import { getProjectAccountEnv, getAccount, getAccountEnv, getDefaultAccount } fr
 import { resolveConfigDir, ensureTranscriptAvailable } from './session-service.js';
 import { installStatusHook } from './hook-installer.js';
 import { statusService } from './status-service.js';
+import { TerminalScreen, type ScreenSnapshot } from './terminal-screen.js';
 
-/** Keep this much recent output per terminal so a re-attached view can be restored. */
-const MAX_BUFFER = 256 * 1024;
 const EXIT_GRACE_MS = 3000;
 
 interface PtyEntry {
@@ -24,7 +23,8 @@ interface PtyEntry {
   dead: boolean;
   /** destroy() was called: hidden from lists and status even before the process exits. */
   closing: boolean;
-  buffer: string;
+  /** Current screen, for restoring a view that attaches later. */
+  screen: TerminalScreen;
   accountId: string | null;
   /** Resolves once the pty process has exited. */
   exited: Promise<void>;
@@ -125,7 +125,7 @@ class TerminalService {
       index: counter,
       dead: false,
       closing: false,
-      buffer: '',
+      screen: new TerminalScreen(opts.cols, opts.rows),
       accountId,
       exited,
     };
@@ -135,8 +135,8 @@ class TerminalService {
     console.log(`[terminal] created ptyId=${ptyId.slice(0, 8)} project=${project.name}`);
 
     ptyProcess.onData((data: string) => {
-      entry.buffer += data;
-      if (entry.buffer.length > MAX_BUFFER) entry.buffer = entry.buffer.slice(-MAX_BUFFER);
+      // Same tick as the emit: a snapshot taken later includes this chunk, one taken earlier does not
+      entry.screen.write(data);
       eventBus.emit('ws:pty:output', { ptyId, data });
     });
 
@@ -207,10 +207,14 @@ class TerminalService {
     return !!e && !e.dead;
   }
 
-  /** Recent output for re-attaching a view. */
-  snapshot(ptyId: string): string | null {
+  /**
+   * The current screen for re-attaching a view (null when the terminal is gone). It covers all output
+   * emitted before this call; subscribe the view first so later output is not missed.
+   */
+  async snapshot(ptyId: string): Promise<ScreenSnapshot | null> {
     const e = this.entries.get(ptyId);
-    return e && !e.dead ? e.buffer : null;
+    if (!e || e.dead) return null;
+    return e.screen.snapshot();
   }
 
   rename(ptyId: string, label: string): boolean {
@@ -231,7 +235,10 @@ class TerminalService {
     const entry = this.entries.get(ptyId);
     if (!entry || entry.dead) return;
     if (!Number.isFinite(cols) || !Number.isFinite(rows) || cols < 2 || rows < 2) return;
-    try { entry.pty.resize(Math.floor(cols), Math.floor(rows)); } catch { /* pty may be closing */ }
+    try {
+      entry.pty.resize(Math.floor(cols), Math.floor(rows));
+      entry.screen.resize(Math.floor(cols), Math.floor(rows));
+    } catch { /* pty may be closing */ }
   }
 
   /** Ask claude to exit (Ctrl-C twice), then kill the process tree if it is still alive. */
@@ -277,6 +284,7 @@ class TerminalService {
     const entry = this.entries.get(ptyId);
     if (!entry) return;
     this.entries.delete(ptyId);
+    entry.screen.dispose();
     statusService.remove(ptyId);
 
     // Remove pasted screenshots once the project has no open terminals

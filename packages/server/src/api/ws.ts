@@ -12,6 +12,11 @@ export function registerWsRoutes(app: FastifyInstance): void {
   const clients = new Set<WebSocket>();
   /** ptyId → sockets that want its output */
   const subscribers = new Map<string, Set<WebSocket>>();
+  /**
+   * Views waiting for their screen snapshot: output for them is held back and sent after the
+   * snapshot, so nothing is lost or drawn twice. Key: socket → ptyId → held messages.
+   */
+  const awaitingReplay = new Map<WebSocket, Map<string, string[]>>();
 
   function subscribe(ptyId: string, socket: WebSocket): void {
     let set = subscribers.get(ptyId);
@@ -38,13 +43,24 @@ export function registerWsRoutes(app: FastifyInstance): void {
         case 'subscribe':
           break;
         case 'pty.attach': {
-          subscribe(msg.ptyId, socket);
-          const snap = terminalService.snapshot(msg.ptyId);
-          send(socket, { type: 'pty.replay', ptyId: msg.ptyId, data: snap ?? '', alive: snap !== null });
+          const ptyId = msg.ptyId;
+          subscribe(ptyId, socket);
+          let held = awaitingReplay.get(socket);
+          if (!held) { held = new Map(); awaitingReplay.set(socket, held); }
+          const queue: string[] = [];
+          held.set(ptyId, queue);
+          void terminalService.snapshot(ptyId).then((snap) => {
+            // A newer attach for the same terminal replaced this one: let it reply
+            if (awaitingReplay.get(socket)?.get(ptyId) !== queue) return;
+            awaitingReplay.get(socket)?.delete(ptyId);
+            send(socket, { type: 'pty.replay', ptyId, data: snap?.data ?? '', cols: snap?.cols, rows: snap?.rows, alive: snap !== null });
+            if (socket.readyState === OPEN) for (const m of queue) socket.send(m);
+          });
           break;
         }
         case 'pty.detach':
           subscribers.get(msg.ptyId)?.delete(socket);
+          awaitingReplay.get(socket)?.delete(msg.ptyId);
           break;
         case 'pty.input':
           subscribe(msg.ptyId, socket);
@@ -63,6 +79,7 @@ export function registerWsRoutes(app: FastifyInstance): void {
 
     socket.on('close', () => {
       clients.delete(socket);
+      awaitingReplay.delete(socket);
       if (watchingOps) { watchingOps = false; opsMetrics.watch(false); }
       for (const set of subscribers.values()) set.delete(socket);
     });
@@ -85,7 +102,9 @@ export function registerWsRoutes(app: FastifyInstance): void {
     const set = subscribers.get(ptyId);
     const targets = set && set.size > 0 ? set : clients;
     for (const client of targets) {
-      if (client.readyState === OPEN) client.send(msg);
+      const queue = awaitingReplay.get(client)?.get(ptyId);
+      if (queue) queue.push(msg);
+      else if (client.readyState === OPEN) client.send(msg);
     }
   });
 }

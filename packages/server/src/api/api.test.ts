@@ -128,9 +128,15 @@ describe('projects API', () => {
       expect(st.find((s: { ptyId: string }) => s.ptyId === ptyId)).toMatchObject({ state: 'starting', projectId });
     });
 
-    it('keeps an output snapshot for re-attach', () => {
+    it('keeps a screen snapshot for re-attach', async () => {
       terminalService.write(ptyId, 'hello');
-      return waitFor(() => (terminalService.snapshot(ptyId) ?? '').includes('echo:hello'), 5000);
+      let snap = '';
+      const deadline = Date.now() + 5000;
+      while (!snap.includes('echo:hello') && Date.now() < deadline) {
+        snap = (await terminalService.snapshot(ptyId))?.data ?? '';
+        if (!snap.includes('echo:hello')) await new Promise((r) => setTimeout(r, 50));
+      }
+      expect(snap).toContain('echo:hello');
     });
 
     it('applies hook reports to the terminal status', async () => {

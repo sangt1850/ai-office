@@ -332,3 +332,61 @@ test('sidebar: collapse/expand, add project button, delete project via context m
   expect(fs.existsSync(p.rootPath)).toBe(true);
   expect(fs.readFileSync(path.join(p.rootPath, '.claude', 'settings.local.json'), 'utf-8')).not.toContain('aioffice:status-report');
 });
+
+test('paste: an image is uploaded and its path pasted (nothing drawn into the screen); text goes to the pty', async ({ page, request }) => {
+  const p = await createProject(request, '붙여넣기');
+  await page.goto('/');
+  await page.getByTestId('project-붙여넣기').click();
+  await expect(xterm(page)).toContainText('FAKE-TTY', { timeout: 15_000 });
+  await typeInTerminal(page, 'a');
+  await expect(xterm(page)).toContainText('echo:a');
+
+  // a screenshot on the clipboard (1x1 PNG), as the browser's paste event delivers it
+  await page.locator('.xterm-helper-textarea').locator('visible=true').first().evaluate((el) => {
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([png], 'image.png', { type: 'image/png' }));
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('status')).toContainText('이미지를 붙여넣었습니다');
+  await expect(xterm(page)).toContainText('screenshot-');
+  await expect(xterm(page)).not.toContainText('[image:');
+  const uploads = path.join(p.rootPath, '.aioffice', 'uploads');
+  const files = fs.readdirSync(uploads);
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatch(/^screenshot-.*\.png$/);
+  // pasted images never show up in the project's git status
+  expect(fs.readFileSync(path.join(p.rootPath, '.aioffice', '.gitignore'), 'utf-8').trim()).toBe('*');
+
+  // plain text keeps going through xterm's own paste
+  await page.locator('.xterm-helper-textarea').locator('visible=true').first().evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', 'pasted한글');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(xterm(page)).toContainText('echo:pasted한글');
+  expect(fs.readdirSync(uploads)).toHaveLength(1);
+});
+
+test('wide characters keep their cells across a project switch (screen restored, not raw output)', async ({ page, request }) => {
+  await createProject(request, '폭A');
+  await createProject(request, '폭B');
+  await page.goto('/');
+  await page.getByTestId('project-폭A').click();
+  await expect(xterm(page)).toContainText('FAKE-TTY', { timeout: 15_000 });
+  await typeInTerminal(page, '한글✻⏺끝');
+  await expect(xterm(page)).toContainText('끝');
+  // Compare text and the echo row; where a line printed before the first fit wraps may differ
+  // (that line was laid out for the pty's starting size), the content must not.
+  const flat = async () => (await xterm(page).innerText()).replace(/\s+/g, '');
+  const echoRow = async () => (await xterm(page).innerText()).split('\n').find((l) => l.includes('echo:끝'))?.trimEnd();
+  const before = await flat();
+  const beforeRow = await echoRow();
+  expect(beforeRow).toContain('echo:한echo:글echo:✻echo:⏺echo:끝');
+  await page.getByTestId('project-폭B').click();
+  await expect(xterm(page)).toContainText('FAKE-TTY', { timeout: 15_000 });
+  await page.getByTestId('project-폭A').click();
+  await expect(xterm(page)).toContainText('끝');
+  expect(await flat()).toBe(before);
+  expect(await echoRow()).toBe(beforeRow);
+});

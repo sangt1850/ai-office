@@ -111,8 +111,20 @@ export function childEnv(extra: Record<string, string> = {}): Record<string, str
     if (SESSION_MARKER_VARS.has(k) || k.startsWith('AIOFFICE_')) continue;
     out[k] = v;
   }
-  return { ...out, LANG: 'en_US.UTF-8', PYTHONIOENCODING: 'utf-8', ...extra };
+  return { ...UTF8_TOOL_DEFAULTS, ...out, LANG: 'en_US.UTF-8', PYTHONIOENCODING: 'utf-8', ...extra };
 }
+
+/**
+ * UTF-8 defaults for common CLI tools Claude runs (DB clients, Python), so Korean text is neither
+ * garbled nor rejected. Applied to every terminal and oneshot; a value the user already set wins.
+ * (The Windows console code page is handled in spawnClaudePty.)
+ */
+const UTF8_TOOL_DEFAULTS: Record<string, string> = {
+  PYTHONUTF8: '1',              // Python: open()/stdio default to UTF-8 instead of cp949
+  PGCLIENTENCODING: 'UTF8',     // PostgreSQL psql / libpq clients
+  NLS_LANG: '.AL32UTF8',        // Oracle sqlplus / OCI clients
+  LESSCHARSET: 'utf-8',         // less (git log, psql pager)
+};
 
 export interface SpawnResult {
   process: ChildProcess;
@@ -168,14 +180,39 @@ export async function killProcessTree(pid: number): Promise<void> {
   }
 }
 
+/**
+ * Run by `node -e` inside the pty: set the console code page to UTF-8, then run argv[1..] in the same
+ * console and exit with its code. The code page belongs to the console, so chcp here applies to claude
+ * and everything it starts. Ctrl+C is ignored here (claude reads it as input in raw mode anyway).
+ * No double quotes, so the command line stays simple.
+ */
+export const UTF8_CONSOLE_LAUNCHER = [
+  "const cp = require('node:child_process');",
+  "try { cp.spawnSync('chcp.com', ['65001'], { stdio: 'ignore' }); } catch {}",
+  "process.on('SIGINT', () => {});",
+  "const [bin, ...args] = process.argv.slice(1);",
+  "const child = cp.spawn(bin, args, { stdio: 'inherit' });",
+  "child.on('error', (e) => { console.error(String(e)); process.exit(1); });",
+  "child.on('exit', (code) => process.exit(code ?? 1));",
+].join(' ');
+
 export function spawnClaudePty(
   args: string[],
   opts: { cwd: string; cols: number; rows: number; configBin?: string; env?: Record<string, string> },
 ): IPty {
   const resolved = findClaudeBin(opts.configBin ?? 'claude');
-  const finalArgs = [...resolved.args, ...args];
+  let bin = resolved.bin;
+  let finalArgs = [...resolved.args, ...args];
+  // Windows: a new pseudo console starts in the OEM code page (CP949 on Korean Windows), and every
+  // tool Claude runs (psql, sqlcmd, PowerShell, chcp...) inherits it, so Korean output reaches Claude
+  // garbled. Start through a tiny launcher that switches this console to UTF-8 (65001) first.
+  // A .cmd wrapper needs a shell (node refuses it otherwise), so that rare fallback keeps the direct spawn.
+  if (process.platform === 'win32' && !resolved.needsShell) {
+    finalArgs = ['-e', UTF8_CONSOLE_LAUNCHER, bin, ...finalArgs];
+    bin = process.execPath;
+  }
 
-  return pty.spawn(resolved.bin, finalArgs, {
+  return pty.spawn(bin, finalArgs, {
     name: 'xterm-256color',
     cols: opts.cols,
     rows: opts.rows,

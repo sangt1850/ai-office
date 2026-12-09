@@ -31,7 +31,11 @@ const UploadBody = z.object({
   ext: z.enum(['png', 'jpeg', 'jpg', 'gif', 'webp']).default('png'),
 });
 
-const AUTO_DELETE_MS = 60 * 1000;
+/**
+ * Pasted images stay until the project's last terminal closes (terminal-service cleans up), so Claude
+ * can still read one minutes later. Ones left by a crash are pruned after this long.
+ */
+const UPLOAD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function registerTerminalRoutes(app: FastifyInstance): void {
   app.get('/api/projects/:id/terminals', async (request, reply) => {
@@ -105,17 +109,31 @@ export function registerTerminalRoutes(app: FastifyInstance): void {
     const parsed = UploadBody.safeParse(request.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: 'No image data' });
 
-    const fileName = `screenshot-${randomUUID().slice(0, 8)}.${parsed.data.ext}`;
-    const uploadDir = path.join(project.rootPath, '.aioffice', 'uploads');
+    const ext = parsed.data.ext === 'jpeg' ? 'jpg' : parsed.data.ext;
+    const fileName = `screenshot-${randomUUID().slice(0, 8)}.${ext}`;
+    const appDir = path.join(project.rootPath, '.aioffice');
+    const uploadDir = path.join(appDir, 'uploads');
     fs.mkdirSync(uploadDir, { recursive: true });
+    // Keep pasted images out of the project's git status / commits
+    const ignoreFile = path.join(appDir, '.gitignore');
+    if (!fs.existsSync(ignoreFile)) {
+      try { fs.writeFileSync(ignoreFile, '*\n'); } catch { /* best effort */ }
+    }
+    pruneOldUploads(uploadDir);
 
     const filePath = path.join(uploadDir, fileName);
     fs.writeFileSync(filePath, Buffer.from(parsed.data.data, 'base64'));
 
-    setTimeout(() => {
-      try { fs.unlinkSync(filePath); } catch { /* already gone */ }
-    }, AUTO_DELETE_MS);
-
     return reply.code(201).send({ path: `.aioffice/uploads/${fileName}`, absolutePath: filePath });
   });
+}
+
+function pruneOldUploads(dir: string): void {
+  const cutoff = Date.now() - UPLOAD_MAX_AGE_MS;
+  try {
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      try { if (fs.statSync(p).mtimeMs < cutoff) fs.unlinkSync(p); } catch { /* ignore */ }
+    }
+  } catch { /* no dir */ }
 }
