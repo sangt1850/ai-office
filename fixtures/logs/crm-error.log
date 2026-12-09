@@ -1,0 +1,52 @@
+2026/11/24 14:33:18 | BizSettingService.java 43 | [ERROR] 사업장 환경설정 업데이트 결과 0건. userId=tester01, corpCd=ACME, custCd=null
+2026/11/24 14:34:04 | BizSettingService.java 43 | [ERROR] 사업장 환경설정 업데이트 결과 0건. userId=tester02, corpCd=ACME, custCd=C100
+2026/11/24 15:11:17 | GlobalExceptionHandler.java 62 | Unhandled exception
+org.mybatis.spring.MyBatisSystemException: nested exception is org.apache.ibatis.exceptions.PersistenceException:
+### Error querying database.  Cause: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection; nested exception is java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30007ms.
+### The error may exist in file [C:\work\crm\web-api\target\classes\mappers\mobile\login\MobileAuthMapper.xml]
+### The error may involve bb.crm.mobile.login.mapper.MobileAuthMapper.findByMemberId
+### The error occurred while executing a query
+### Cause: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection; nested exception is java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30007ms.
+	at org.mybatis.spring.MyBatisExceptionTranslator.translateExceptionIfPossible(MyBatisExceptionTranslator.java:97)
+	at org.mybatis.spring.SqlSessionTemplate$SqlSessionInterceptor.invoke(SqlSessionTemplate.java:439)
+	at com.sun.proxy.$Proxy84.selectList(Unknown Source)
+	at org.apache.ibatis.binding.MapperProxy.invoke(MapperProxy.java:86)
+	at com.sun.proxy.$Proxy129.findByMemberId(Unknown Source)
+	at bb.crm.mobile.login.service.MobileLoginService.findSessionMember(MobileLoginService.java:74)
+	at bb.crm.mobile.login.controller.MobileLoginController.check(MobileLoginController.java:81)
+	at java.lang.reflect.Method.invoke(Method.java:498)
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1072)
+Caused by: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection; nested exception is java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30007ms.
+	at org.springframework.jdbc.datasource.DataSourceUtils.getConnection(DataSourceUtils.java:83)
+	... 60 common frames omitted
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30007ms.
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:696)
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:197)
+	... 70 common frames omitted
+2026/11/24 16:02:41 | MemberController.java 120 | 회원 조회 실패 email=hong.gildong@example.com phone=010-1234-5678 token=abcd1234secret
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "name" is null
+	at bb.crm.member.service.MemberService.normalize(MemberService.java:210)
+	at bb.crm.member.controller.MemberController.detail(MemberController.java:120)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+2026/11/25 15:01:59 | LoggingFailureAnalysisReporter.java 40 |
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Web server failed to start. Port 6301 was already in use.
+
+Action:
+
+Identify and stop the process that's listening on port 6301 or configure this application to listen on another port.
+
+2026/11/25 15:20:00 | GlobalExceptionHandler.java 62 | Unhandled exception
+org.mybatis.spring.MyBatisSystemException: nested exception is org.apache.ibatis.exceptions.PersistenceException:
+### Cause: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection; nested exception is java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30012ms.
+	at org.mybatis.spring.MyBatisExceptionTranslator.translateExceptionIfPossible(MyBatisExceptionTranslator.java:97)
+	at bb.crm.mobile.login.service.MobileLoginService.findSessionMember(MobileLoginService.java:74)
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30012ms.
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:696)
+	... 70 common frames omitted

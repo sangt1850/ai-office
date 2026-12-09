@@ -7,8 +7,8 @@ dist/
 !.env.example
 *.sqlite
 *.sqlite-journal
-logs/
-transcripts/
+/logs/
+/transcripts/
 .aioffice/
 e2e/.data/
 test-results/

@@ -1,0 +1,35 @@
+SELECT MC.CUST_CD
+     , MC.CUST_NM
+  FROM CRM.MEMBER_CUST MC
+ WHERE MC.USER_ID  = 'tester01'
+   AND MC.USE_YN   = '1'
+ ORDER BY MC.CUST_NM
+ {executed in 19 msec} | 26-11-27 09:30:52 DEBUG 368 jdbc.sqltiming
+
+|-------|---------|-------|
+|custcd |custnm   |bizno  |
+|-------|---------|-------|
+|C100   |홍길동상회 |123-45-67890 |
+|-------|---------|-------|
+ | 26-11-27 09:30:52 INFO 610 jdbc.resultsettable
+SELECT COUNT(*) FROM CRM.PAY_MONTH WHERE PAY_YM = '202611' {executed in 3 msec} | 26-11-27 09:31:00 DEBUG 368 jdbc.sqltiming
+UPDATE CRM.BIZ_SETTING
+   SET PAY_DAY = 25
+ WHERE CORP_CD = 'ACME'
+   AND CUST_CD = 'C100'
+ {FAILED after 4 msec} | 26-11-27 09:32:10 ERROR 228 jdbc.sqltiming
+org.postgresql.util.PSQLException: ERROR: column "pay_day" of relation "biz_setting" does not exist
+  Position: 30
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2713)
+	at org.postgresql.jdbc.PgPreparedStatement.execute(PgPreparedStatement.java:167)
+	at net.sf.log4jdbc.sql.jdbcapi.PreparedStatementSpy.execute(PreparedStatementSpy.java:443)
+	at bb.crm.biz.mapper.BizSettingMapper.update(BizSettingMapper.java:31)
+SELECT 1 {executed in 1 msec} | 26-11-27 09:32:11 DEBUG 368 jdbc.sqltiming
+UPDATE CRM.BIZ_SETTING
+   SET PAY_DAY = 10
+ WHERE CORP_CD = 'BETA'
+   AND CUST_CD = 'C200'
+ {FAILED after 2 msec} | 26-11-27 09:40:00 ERROR 228 jdbc.sqltiming
+org.postgresql.util.PSQLException: ERROR: column "pay_day" of relation "biz_setting" does not exist
+  Position: 30
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2713)
