@@ -22,6 +22,7 @@ import { registerDevServerRoutes } from './api/ops-devservers.js';
 import { registerProbeGitRoutes } from './api/ops-probes-git.js';
 import { registerGitBranchRoutes } from './api/ops-git-branch.js';
 import { registerIssueRoutes } from './api/ops-issues.js';
+import { registerDocRoutes } from './api/docs.js';
 import { authorize, originAllowed } from './core/auth.js';
 
 /** Build the Fastify app without listening (used by index.ts and tests). */
@@ -97,6 +98,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerProbeGitRoutes(app);
   registerGitBranchRoutes(app);
   registerIssueRoutes(app);
+  registerDocRoutes(app);
   registerStaticRoutes(app);
 
   return app;
