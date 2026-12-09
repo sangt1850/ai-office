@@ -361,11 +361,12 @@ export async function commit(repoPath: string, input: { files: string[]; message
   return exclusive(r.path, async () => {
     const current = await listChanges(r.path);
     const picked = current.filter((c) => wanted.has(c.path));
+    const merging = operationState(r.path) === 'merge';
     const unknown = [...wanted].filter((w) => !current.some((c) => c.path === w));
-    if (unknown.length) throw new GitError(`변경 목록에 없는 파일: ${unknown.slice(0, 3).join(', ')}`, 409);
+    // A merge commit takes everything the merge staged; a conflict resolved to HEAD's side simply left the list.
+    if (unknown.length && !merging) throw new GitError(`변경 목록에 없는 파일: ${unknown.slice(0, 3).join(', ')}`, 409);
     const conflicts = picked.filter((c) => c.status === 'conflict');
     if (conflicts.length) throw new GitError(`충돌을 먼저 해결하세요: ${conflicts.map((c) => c.path).slice(0, 3).join(', ')}`, 409);
-    const merging = operationState(r.path) === 'merge';
     if (merging && current.some((c) => c.status === 'conflict')) throw new GitError('merge 중이고 아직 충돌 파일이 남아 있습니다. 모두 해결한 뒤 커밋하세요', 409);
     // Stage what is still in the index or on disk (a staged deletion/rename source is neither), then commit
     // only these paths; `git commit -- paths` also sees HEAD, so a rename is committed as both its sides.

@@ -217,12 +217,29 @@ export async function repoStatus(r: { projectId: string; projectName: string; ro
 
 let cache: { at: number; repos: GitRepo[] } | null = null;
 let busy: Promise<GitRepo[]> | null = null;
+/** When each repo was last stored from a fresh read (an action, a project refresh). */
+const storedAt = new Map<string, number>();
 
-export async function allStatus(force = false): Promise<GitRepo[]> {
+/** A full scan that started before a repo was re-read must not put the older state back. */
+function keepNewer(scanned: GitRepo[], startedAt: number): GitRepo[] {
+  return scanned.map((r) => ((storedAt.get(r.path) ?? 0) >= startedAt ? cache?.repos.find((x) => x.path === r.path) ?? r : r));
+}
+
+let busyStartedAt = 0;
+
+export async function allStatus(force = false, askedAt = Date.now()): Promise<GitRepo[]> {
   if (!force && cache && Date.now() - cache.at < 30_000) return cache.repos;
-  if (busy) return busy;
+  if (busy) {
+    // A forced read wants what is there now (e.g. a project added after a running scan started): join only a scan
+    // that started after it was asked, otherwise wait and scan again.
+    if (!force || busyStartedAt >= askedAt) return busy;
+    await busy.catch(() => undefined);
+    return allStatus(true, askedAt);
+  }
+  busyStartedAt = Date.now();
   busy = (async () => {
-    const repos = await Promise.all(findRepos().map(repoStatus));
+    const startedAt = busyStartedAt;
+    const repos = keepNewer(await Promise.all(findRepos().map(repoStatus)), startedAt);
     cache = { at: Date.now(), repos };
     return repos;
   })().finally(() => { busy = null; });
@@ -237,7 +254,9 @@ export function cachedStatus(): GitRepo[] | null {
 export async function refreshProject(projectId: string): Promise<void> {
   const repos = findRepos().filter((r) => r.projectId === projectId);
   if (repos.length === 0) return;
-  const fresh = await Promise.all(repos.map(repoStatus));
+  const startedAt = Date.now();
+  const fresh = keepNewer(await Promise.all(repos.map(repoStatus)), startedAt);
+  for (const r of fresh) storedAt.set(r.path, Math.max(storedAt.get(r.path) ?? 0, startedAt));
   const others = (cache?.repos ?? []).filter((r) => r.projectId !== projectId);
   cache = { at: cache?.at ?? Date.now(), repos: [...others, ...fresh] };
   eventBus.emit('ws:broadcast', { type: 'ops.git', projectId });
@@ -259,6 +278,7 @@ export async function fetchRepo(repoPath: string): Promise<GitRepo> {
 
 /** Put a freshly read repo into the cache and tell the screens. */
 export function storeRepoStatus(st: GitRepo): void {
+  storedAt.set(st.path, Date.now());
   if (cache) {
     cache.repos = cache.repos.some((x) => x.path === st.path) ? cache.repos.map((x) => (x.path === st.path ? st : x)) : [...cache.repos, st];
   }

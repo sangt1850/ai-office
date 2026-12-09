@@ -65,18 +65,18 @@ export function PushDialog({ repo, onClose, onDone }: { repo: RepoState; onClose
 
   return (
     <Dialog title={`푸시 — ${repo.rel || '(루트)'}`} onClose={onClose} testId="push-dialog">
-      <div className="px-4 py-3 border-b border-zinc-800 flex flex-wrap items-center gap-2 text-[13px]">
-        <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-100">⎇ {preview?.current ?? repo.branch ?? '(detached)'}</span>
+      <div className="px-4 md:px-6 py-3 border-b border-zinc-800 flex flex-wrap items-center gap-2 text-[14px]">
+        <span className="inline-flex items-center h-8 px-2.5 rounded-md bg-zinc-800 text-zinc-100">⎇ {preview?.current ?? repo.branch ?? '(detached)'}</span>
         <span className="text-zinc-400">→</span>
         {remotesNow.length > 0 && (
           <>
             <select aria-label="푸시할 원격" value={t?.remote ?? ''} onChange={(e) => { setRemote(e.target.value); setBranch(undefined); setBranchInput(''); }} className={inputCls}>
               {remotesNow.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
-            <span className="text-zinc-500">/</span>
+            <span className="text-zinc-400">/</span>
             <input aria-label="푸시할 원격 브랜치" list="git-push-branches" value={branchInput} onChange={(e) => setBranchInput(e.target.value)}
               onBlur={() => { if (branchInput && branchInput !== t?.branch) setBranch(branchInput); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && branchInput) setBranch(branchInput); }} className={`${inputCls} w-52`} />
+              onKeyDown={(e) => { if (e.key === 'Enter' && branchInput) setBranch(branchInput); }} className={`${inputCls} flex-1 min-w-[10rem] md:flex-none md:min-w-0 md:w-52`} />
             <datalist id="git-push-branches">
               {remoteBranches.filter((n) => n.startsWith(`${t?.remote ?? ''}/`)).map((n) => <option key={n} value={n.slice((t?.remote.length ?? 0) + 1)} />)}
             </datalist>
@@ -87,26 +87,26 @@ export function PushDialog({ repo, onClose, onDone }: { repo: RepoState; onClose
       </div>
 
       {noRemote && (
-        <div className="px-4 py-3 border-b border-zinc-800 text-[13px] flex flex-wrap items-center gap-2" data-testid="push-add-remote">
+        <div className="px-4 md:px-6 py-3 border-b border-zinc-800 text-[14px] flex flex-wrap items-center gap-2" data-testid="push-add-remote">
           <span className="text-zinc-300">이 저장소에는 원격이 없습니다. 원격 주소를 추가하세요.</span>
           <input aria-label="원격 이름" value={newRemote.name} onChange={(e) => setNewRemote({ ...newRemote, name: e.target.value })} className={`${inputCls} w-24`} />
-          <input aria-label="원격 주소" value={newRemote.url} onChange={(e) => setNewRemote({ ...newRemote, url: e.target.value })} placeholder="https://github.com/owner/repo.git" className={`${inputCls} flex-1 min-w-64`} />
+          <input aria-label="원격 주소" value={newRemote.url} onChange={(e) => setNewRemote({ ...newRemote, url: e.target.value })} placeholder="https://github.com/owner/repo.git" className={`${inputCls} flex-1 min-w-0 md:min-w-64`} />
           <button onClick={() => void addRemote()} disabled={!newRemote.name || !newRemote.url} className={btnPrimary}>원격 추가</button>
         </div>
       )}
 
       {rejected && (
-        <div className="px-4 py-2 border-b border-zinc-800 text-[13px] text-amber-300" data-testid="push-behind">
+        <div className="px-4 md:px-6 py-2 border-b border-zinc-800 text-[14px] text-amber-300" data-testid="push-behind">
           원격에 내 쪽에 없는 커밋이 {preview!.behind}개 있어 일반 푸시는 거부됩니다. 먼저 풀을 하세요.
         </div>
       )}
-      {err && !noRemote && <div className="px-4 py-2 text-[13px] text-red-300" role="alert">{err.text}</div>}
+      {err && !noRemote && <div className="px-4 md:px-6 py-2 text-[14px] text-red-300" role="alert">{err.text}</div>}
 
-      <div className="flex-1 min-h-[280px] h-[46vh] overflow-hidden">
+      <div className="flex-1 min-h-[240px] md:min-h-[280px] h-[40dvh] md:h-[46vh] overflow-hidden">
         {preview && <CommitBrowser repoPath={repo.path} commits={preview.commits} empty={t?.exists ? '푸시할 커밋이 없습니다. 이미 원격과 같습니다.' : '이 브랜치에 푸시할 커밋이 없습니다.'} />}
       </div>
 
-      <div className="px-4 py-3 border-t border-zinc-800 flex flex-wrap items-center gap-4 text-[13px]">
+      <div className="px-4 md:px-6 py-4 border-t border-zinc-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px]">
         <label className="flex items-center gap-1.5 text-zinc-300">
           <input type="checkbox" checked={setUp} onChange={(e) => setSetUp(e.target.checked)} disabled={preview?.tracked} />
           이 브랜치의 추적 대상으로 설정 (앞으로 풀·푸시 기본 대상)

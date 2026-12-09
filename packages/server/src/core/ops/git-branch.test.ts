@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkRef, parseLog } from './git-ops.js';
-import { parseTrack } from './git-branch.js';
+import { parseTrack, recentBranches } from './git-branch.js';
 import { forgetToken, storeToken } from './git-account.js';
 
 describe('parseTrack', () => {
@@ -13,6 +13,22 @@ describe('parseTrack', () => {
     expect(parseTrack('behind 3')).toEqual({ ahead: 0, behind: 3, gone: false });
     expect(parseTrack('ahead 2, behind 1')).toEqual({ ahead: 2, behind: 1, gone: false });
     expect(parseTrack('gone')).toEqual({ ahead: 0, behind: 0, gone: true });
+  });
+});
+
+describe('recentBranches', () => {
+  it('lists switched-to branches newest first, local ones only, without duplicates', () => {
+    const reflog = [
+      'checkout: moving from main to feature/a',
+      'commit: x',
+      'checkout: moving from develop to main',
+      'checkout: moving from 1a2b3c4 to develop',
+      'checkout: moving from feature/a to main',
+      'checkout: moving from gone-branch to main',
+    ].join('\n');
+    expect(recentBranches(reflog, ['main', 'develop', 'feature/a'])).toEqual(['feature/a', 'main', 'develop']);
+    expect(recentBranches(reflog, ['main', 'develop', 'feature/a'], 2)).toEqual(['feature/a', 'main']);
+    expect(recentBranches('', ['main'])).toEqual([]);
   });
 });
 

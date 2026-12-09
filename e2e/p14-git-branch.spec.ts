@@ -290,3 +290,65 @@ test('project without a repository: the tab offers to create one', async ({ page
   await expect(page.getByTestId('git-panel')).toBeVisible();
   expect(fs.existsSync(path.join(root, '.git'))).toBe(true);
 });
+
+test('header branch chip: shows the branch next to the path, IntelliJ-style popup switches, groups folders, lists recent, opens push', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const { root } = repoWithRemote('헤더브랜치');
+  git(root, 'branch', 'develop');
+  git(root, 'branch', 'hotfix/a');
+  git(root, 'checkout', '-q', 'develop');
+  git(root, 'checkout', '-q', 'main');
+  await createProject(request, '헤더브랜치프로젝트', { dir: root });
+
+  await page.goto('/');
+  await page.getByTestId('project-헤더브랜치프로젝트').click();
+  const chip = page.getByTestId('header-branch');
+  await expect(page.getByTestId('header-branch-name')).toHaveText('main');
+
+  // popup: quick actions, recent, folder grouping
+  await chip.click();
+  const popup = page.getByTestId('branch-popup');
+  await expect(popup.getByTestId('branch-actions')).toBeVisible();
+  await expect(popup.getByTestId('branch-recent-develop')).toBeVisible();
+  await expect(popup.getByTestId('branch-folder-hotfix')).toBeVisible();
+  await expect(popup.getByTestId('branch-local-hotfix/a')).toContainText('a');
+  await popup.getByTestId('branch-folder-hotfix').click();
+  await expect(popup.getByTestId('branch-local-hotfix/a')).toHaveCount(0);
+  // search shows full names flat, actions hide
+  await popup.getByLabel('브랜치 검색').fill('hot');
+  await expect(popup.getByTestId('branch-local-hotfix/a')).toContainText('hotfix/a');
+  await expect(popup.getByTestId('branch-actions')).toHaveCount(0);
+  await popup.getByLabel('브랜치 검색').fill('');
+
+  // the chip toggles the popup closed
+  await chip.click();
+  await expect(popup).toHaveCount(0);
+
+  // switch from the recent section
+  await chip.click();
+  await popup.getByTestId('branch-recent-develop').click();
+  await expect(page.getByTestId('header-branch-name')).toHaveText('develop');
+  expect(git(root, 'branch', '--show-current').trim()).toBe('develop');
+
+  // Git tab follows a switch made in the header
+  await page.getByRole('tab', { name: 'Git' }).click();
+  const panel = page.getByTestId('git-panel');
+  await expect(panel.getByTestId('branch-button')).toContainText('develop');
+  await chip.click();
+  await page.getByTestId('branch-popup').getByTestId('branch-local-main').click();
+  await expect(page.getByTestId('header-branch-name')).toHaveText('main');
+  await expect(panel.getByTestId('branch-button')).toContainText('main');
+
+  // push action opens the push dialog from any tab
+  await page.getByRole('tab', { name: '터미널' }).click();
+  await chip.click();
+  await page.getByTestId('branch-action-push').click();
+  await expect(page.getByTestId('branch-popup')).toHaveCount(0);
+  await expect(page.getByTestId('push-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // commit action jumps to the Git tab
+  await chip.click();
+  await page.getByTestId('branch-action-commit').click();
+  await expect(page.getByRole('tab', { name: 'Git' })).toHaveAttribute('aria-selected', 'true');
+});

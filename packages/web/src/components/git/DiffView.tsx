@@ -32,10 +32,10 @@ export function DiffView({ data, loading, error, leftLabel, rightLabel, empty = 
   const st = STATUS_LABEL[data.status];
   return (
     <div className="h-full flex flex-col min-w-0" data-testid="git-diff">
-      <div className="shrink-0 flex items-center gap-3 px-3 h-9 border-b border-zinc-800 text-[12px]">
+      <div className="shrink-0 flex items-center gap-2 md:gap-3 px-3 h-10 border-b border-zinc-800 text-[13px]">
         <span className={`font-mono font-semibold ${st.cls}`} title={st.label}>{st.letter}</span>
-        <span className="font-mono text-zinc-200 truncate" title={data.path}>
-          {data.oldPath ? <><span className="text-zinc-500">{data.oldPath} → </span>{data.path}</> : data.path}
+        <span className="font-mono text-zinc-200 truncate min-w-0" title={data.path}>
+          {data.oldPath ? <><span className="text-zinc-400">{data.oldPath} → </span>{data.path}</> : data.path}
         </span>
         {!data.binary && !data.tooLarge && (
           <span className="tabular-nums shrink-0" data-testid="git-diff-stats">
@@ -50,11 +50,11 @@ export function DiffView({ data, loading, error, leftLabel, rightLabel, empty = 
         : data.tooLarge ? <Center>파일이 커서(1.5MB 초과) 비교를 생략했습니다</Center>
         : rows.length === 0 ? <Center>{data.before === null && data.after === '' ? '빈 새 파일입니다' : '내용 변경이 없습니다 (이름·권한만 바뀜)'}</Center>
         : (
-          <div className="flex-1 overflow-auto font-mono text-[12px] leading-[18px]">
-            <table className="w-full border-collapse table-fixed">
+          <div className="flex-1 overflow-auto font-mono text-[13px] leading-[18px]">
+            <table className="w-full min-w-[640px] md:min-w-0 border-collapse table-fixed">
               <colgroup><col className="w-12" /><col /><col className="w-12" /><col /></colgroup>
               <thead className="sticky top-0 z-10 bg-zinc-900">
-                <tr className="text-[11px] text-zinc-500 font-sans">
+                <tr className="text-[12px] text-zinc-400 font-sans">
                   <th colSpan={2} className="text-left font-normal px-2 py-1 border-b border-r border-zinc-800">{leftLabel}{data.before === null ? ' (없음)' : ''}</th>
                   <th colSpan={2} className="text-left font-normal px-2 py-1 border-b border-zinc-800">{rightLabel}{data.after === null ? ' (삭제됨)' : ''}</th>
                 </tr>
@@ -66,7 +66,7 @@ export function DiffView({ data, loading, error, leftLabel, rightLabel, empty = 
                   return (
                     <tr key={idx}>
                       <td colSpan={4} className="py-0.5 text-center bg-zinc-800/40 border-y border-zinc-800">
-                        <button onClick={() => setOpened((s) => new Set(s).add(idx))} className="text-[11px] font-sans text-zinc-400 hover:text-zinc-100">
+                        <button onClick={() => setOpened((s) => new Set(s).add(idx))} className="text-[12px] font-sans text-zinc-400 hover:text-zinc-100">
                           ⋯ 변경 없는 {it.rows.length}줄 펼치기
                         </button>
                       </td>
@@ -96,12 +96,12 @@ function Cell({ line, side, changed }: { line: DiffLine | null; side: 'left' | '
   const fg = !line ? '' : line.kind === 'del' ? 'text-red-100' : line.kind === 'add' ? 'text-emerald-100' : 'text-zinc-300';
   return (
     <>
-      <td className={`select-none text-right pr-2 align-top text-zinc-600 ${bg}`}>{no ?? ''}</td>
+      <td className={`select-none text-right pr-2 align-top text-zinc-500 ${bg}`}>{no ?? ''}</td>
       <td className={`whitespace-pre-wrap break-all align-top pl-1 pr-2 ${bg} ${fg} ${side === 'left' ? 'border-r border-zinc-800' : ''}`}>{line?.text ?? ''}</td>
     </>
   );
 }
 
 function Center({ children, tone }: { children: React.ReactNode; tone?: 'error' }) {
-  return <div className={`h-full flex items-center justify-center p-6 text-center text-[13px] ${tone === 'error' ? 'text-red-300' : 'text-zinc-500'}`}>{children}</div>;
+  return <div className={`h-full flex items-center justify-center p-4 md:p-6 text-center text-[14px] ${tone === 'error' ? 'text-red-300' : 'text-zinc-400'}`}>{children}</div>;
 }

@@ -194,4 +194,25 @@ describe('git-ops API', () => {
     expect(r.statusCode, r.body).toBe(200);
     expect((await get(`/api/ops/git/changes?path=${q(sub)}`)).json().files.map((f: { path: string }) => f.path)).toEqual(['y.txt']);
   }, 30_000);
+
+  it('finishes a merge even if the picked file left the list (conflict resolved to my side)', async () => {
+    const m = path.join(root, 'merging');
+    fs.mkdirSync(m);
+    g(m, 'init', '-q', '-b', 'main');
+    identity(m);
+    fs.writeFileSync(path.join(m, 'a.txt'), 'base\n');
+    g(m, 'add', '.'); g(m, 'commit', '-q', '-m', 'base');
+    g(m, 'checkout', '-q', '-b', 'other');
+    fs.writeFileSync(path.join(m, 'a.txt'), 'theirs\n'); g(m, 'commit', '-q', '-am', 'theirs');
+    g(m, 'checkout', '-q', 'main');
+    fs.writeFileSync(path.join(m, 'a.txt'), 'mine\n'); g(m, 'commit', '-q', '-am', 'mine');
+    try { g(m, 'merge', 'other'); } catch { /* conflict expected */ }
+    expect((await post('/api/ops/git/resolve', { path: m, file: 'a.txt', side: 'ours' })).statusCode).toBe(200);
+    expect((await get(`/api/ops/git/changes?path=${q(m)}`)).json().files).toEqual([]);
+    // the screen still had a.txt checked from before the resolve
+    const r = await post('/api/ops/git/commit', { path: m, files: ['a.txt'], message: 'merge done' });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(fs.existsSync(path.join(m, '.git', 'MERGE_HEAD'))).toBe(false);
+    expect(g(m, 'log', '-1', '--format=%P').trim().split(' ')).toHaveLength(2);
+  }, 30_000);
 });

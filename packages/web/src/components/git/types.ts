@@ -85,7 +85,7 @@ export interface LocalBranch {
 }
 export interface RemoteBranch { name: string; remote: string; short: string; hash: string; subject: string; date: string; tracked: string | null }
 export interface RemoteLite { name: string; url: string; webUrl: string | null }
-export interface BranchList { current: string | null; detached: boolean; local: LocalBranch[]; remote: RemoteBranch[]; remotes: RemoteLite[] }
+export interface BranchList { current: string | null; detached: boolean; local: LocalBranch[]; remote: RemoteBranch[]; remotes: RemoteLite[]; recent?: string[] }
 
 export interface Target { remote: string; branch: string; exists: boolean }
 export interface PushPreview { target: Target; current: string | null; remotes: string[]; commits: LogCommit[]; behind: number; tracked: boolean }

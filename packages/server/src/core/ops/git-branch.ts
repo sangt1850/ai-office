@@ -43,6 +43,8 @@ export interface BranchList {
   local: LocalBranch[];
   remote: RemoteBranch[];
   remotes: RemoteInfoLite[];
+  /** Local branches checked out lately (newest first, from the reflog), for the "최근" section. */
+  recent: string[];
 }
 
 export interface RemoteInfoLite { name: string; url: string; webUrl: string | null }
@@ -50,6 +52,21 @@ export interface RemoteInfoLite { name: string; url: string; webUrl: string | nu
 const SEP = '\x1f';
 const FORMAT = ['%(refname)', '%(objectname)', '%(upstream:short)', '%(upstream:track,nobracket)', '%(committerdate:iso-strict)', '%(contents:subject)', '%(HEAD)']
   .join('%1f'); // for-each-ref takes %xx (hex), not %xNN
+
+/** Branches switched to lately, newest first, from `git reflog --format=%gs` lines ("checkout: moving from a to b"). */
+export function recentBranches(reflog: string, locals: string[], limit = 5): string[] {
+  const known = new Set(locals);
+  const out: string[] = [];
+  for (const line of reflog.split('\n')) {
+    const m = /^checkout: moving from (\S+) to (\S+)$/.exec(line.trim());
+    if (!m) continue;
+    for (const name of [m[2]!, m[1]!]) {
+      if (known.has(name) && !out.includes(name)) out.push(name);
+    }
+    if (out.length >= limit) break;
+  }
+  return out.slice(0, limit);
+}
 
 /** Parse `ahead 2, behind 1` / `ahead 2` / `behind 1` / `gone` from for-each-ref's upstream:track. */
 export function parseTrack(track: string): { ahead: number; behind: number; gone: boolean } {
@@ -73,10 +90,11 @@ export async function remotesOf(cwd: string): Promise<RemoteInfoLite[]> {
 
 export async function branches(repoPath: string): Promise<BranchList> {
   const r = resolveRepo(repoPath);
-  const [st, text, remotes] = await Promise.all([
+  const [st, text, remotes, reflog] = await Promise.all([
     repoStatus(r),
     gitText(r.path, ['for-each-ref', `--format=${FORMAT}`, '--sort=-committerdate', 'refs/heads', 'refs/remotes']),
     remotesOf(r.path),
+    gitText(r.path, ['reflog', '-n', '300', '--format=%gs']).catch(() => ''),
   ]);
   const local: LocalBranch[] = [];
   const remote: RemoteBranch[] = [];
@@ -96,7 +114,8 @@ export async function branches(repoPath: string): Promise<BranchList> {
     }
   }
   for (const rb of remote) rb.tracked = local.find((l) => l.upstream === rb.name)?.name ?? null;
-  return { current: st.branch, detached: st.detached, local, remote, remotes };
+  const recent = recentBranches(reflog, local.map((l) => l.name));
+  return { current: st.branch, detached: st.detached, local, remote, remotes, recent };
 }
 
 // ---------------------------------------------------------------------------
