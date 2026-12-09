@@ -162,6 +162,7 @@ export function validateFile(kind: HarnessKind, text: string, opts: { projectRoo
   switch (kind) {
     case 'memory': return validateMemory(text, opts.projectRoot);
     case 'skill': return validateSkill(text, opts.name);
+    case 'skill-file': return [];
     case 'command': return validateCommand(text);
     case 'settings':
     case 'mcp': return validateSettings(text);

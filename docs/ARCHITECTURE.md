@@ -132,7 +132,7 @@ Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000 / 
 | 구성요소 | 위치 |
 |---|---|
 | 메모리 | 사용자 `~/.claude/CLAUDE.md`, 프로젝트 `CLAUDE.md`, `CLAUDE.local.md`, 하위 폴더 `CLAUDE.md`, `@import` 참조 |
-| 스킬 | `~/.claude/skills/`, `.claude/skills/*/SKILL.md` |
+| 스킬 | `~/.claude/skills/`, `.claude/skills/*/SKILL.md`. 폴더 안의 다른 텍스트 파일은 `skill-file` 키(깊이 6, 숨김 제외)로 쓸 수 있다(스킬 옮기기용, 목록에는 안 나옴) |
 | 명령(스킬의 예전 형식) | `~/.claude/commands/*.md`, `.claude/commands/*.md`(하위 폴더 1단계) — 스킬 화면에서 함께 보고 편집. frontmatter는 선택 |
 | 설정 | 사용자 `~/.claude/settings.json`, 프로젝트 `.claude/settings.json`, 로컬 `.claude/settings.local.json` (권한, 훅, env, 모델) |
 | MCP | `.mcp.json`, 사용자 `~/.claude.json`의 MCP 항목 (읽기만) |
@@ -266,6 +266,8 @@ v2의 role agent(planner/tester/reviewer, migration 002/004)와 unit의 role 행
 
 - 점검: CLAUDE.md 비대화, 서로 모순되는 규칙(haiku 판정), 쓰이지 않는 스킬(transcript 기준), N개월 동안 한 번도 발동하지 않은 훅 → 정리 제안.
 - 공유: 스킬, 규칙 조각을 `<dataDir>/library/`에 저장하고 다른 프로젝트에 diff 승인 후 복사한다.
+- 스킬 보관함(P17): AI Office 저장소의 `skill-store/` 폴더(Claude config dir과 같은 배치, 일반 파일)에 스킬·명령을 올리고 받고 지운다. git에 커밋·푸시하면 다른 PC가 저장소를 받는 것으로 따라간다(앱은 커밋하지 않는다). 올리기·삭제는 diff 승인 후 `writeFile`(보관함 폴더를 config dir로 넘김, `source: store`)로 쓰고 받기는 보관함을 묶음으로 읽어 아래 가져오기 경로를 쓴다. 보관함 쓰기는 스킬·명령 키만 허용한다. 보관함은 사용자가 올린 항목만 담는 앱 자신의 폴더이며 등록한 프로젝트의 소스가 아니다(결정 11은 그대로).
+- 다른 PC로 옮기기(P17, 설정 > 스킬 옮기기 > 파일로 주고받기): 고른 스킬(폴더의 텍스트 파일 전체)·명령을 JSON 묶음(`format: ai-office-skills`, 상대 경로만)으로 내보내고, 다른 PC에서 묶음을 열어 항목별로 새로 추가·같음·내용 다름을 본 뒤 고른 것만 변경 확인 다이얼로그 → `writeFile`(`source: import`)로 쓴다. 서버는 미리보기만 하고 쓰지 않으며, 그 PC에만 있는 파일은 지우지 않는다. 기기에 묶인 DB·settings·훅 경로는 옮기지 않는다.
 - 구현: 점검 항목은 파일을 바꾸지 않고 "제안 만들기"(래칫 후보로 변환), "무시"(`health_ignore`), "전역으로 올리기"(전역 CLAUDE.md 추가 + 각 프로젝트에서 삭제를 한 다이얼로그에서 승인)로 처리한다. 모순 탐지만 모델을 쓰고 버튼을 눌렀을 때만 실행한다. 차단 훅의 미발동은 삭제를 권하지 않는다.
 
 ---
@@ -305,7 +307,8 @@ Windows `%APPDATA%/ai-office`, macOS·Linux `~/.ai-office`(`AI_OFFICE_DATA_DIR`�
 | `/api/projects/:id/terminals`, `/terminal`, `/api/terminals/*`, `/sessions`, `/upload-image` | terminals.ts | 터미널 목록·생성·이름 변경·닫기·확인(seen)·계정 전환, 재개 목록, 이미지 붙여넣기 |
 | `/api/accounts/*` | accounts.ts | 계정 CRUD, 로그인 감지·가져오기, 로그인 pty |
 | `/api/hooks/:event` | hooks.ts | 상태 보고 수신(실제 루프백 전용) |
-| `/api/harness/*` | harness.ts | 파일 목록·읽기·검증·쓰기, 변경 이력·되돌리기, 범위 이동, 최종 설정, 명령 검사, 규칙 미리보기, Claude 수정 요청(assist) |
+| `/api/harness/*` | harness.ts | 파일 목록·읽기·검증·쓰기, 변경 이력·되돌리기, 범위 이동, 최종 설정, 명령 검사, 규칙 미리보기, Claude 수정 요청(assist), 스킬 내보내기·가져오기 미리보기(`export`, `import-preview`) |
+| `/api/skill-store/*` | skill-store.ts | 보관함 목록, 묶음 읽기, 올리기 미리보기, 파일 쓰기(올리기·삭제) |
 | `/api/projects/:id/hook-library`, `/api/hooks/library`, `/bootstrap` | hook-library.ts | 훅 라이브러리 상태·미리보기·토글, Bootstrap 계획 |
 | `/api/projects/:id/runs`, `/usage` | runs.ts | 실행기록 목록·상세·도구 상세, 사용 통계 |
 | `/api/ratchet/*` | ratchet.ts | 제안 목록·요약·재분석·상세·수정·분류·거절·적용 기록 |

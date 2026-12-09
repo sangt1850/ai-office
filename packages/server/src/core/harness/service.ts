@@ -10,7 +10,7 @@ import { ensureLocalIgnored } from '../hook-installer.js';
 import { statusService } from '../status-service.js';
 import { defaultClaudeConfigDir } from '../../claude/transcript.js';
 import {
-  classifyKey, hashText, listGlobalFiles, listProjectFiles, readText, resolveKey,
+  classifyKey, hashText, listGlobalFiles, listProjectFiles, readText, resolveKey, skillsDirRel, commandsDirRel,
   type HarnessFile, type HarnessKind, type HarnessScope, type Layer,
 } from './files.js';
 import { validateFile, estimateTokens, type Issue } from './validate.js';
@@ -28,7 +28,7 @@ export interface Ctx {
   configDir: string;
 }
 
-export type ChangeSource = 'manual' | 'bootstrap' | 'proposal' | 'revert' | 'hook-library' | 'move' | 'status-hook';
+export type ChangeSource = 'manual' | 'bootstrap' | 'proposal' | 'revert' | 'hook-library' | 'move' | 'status-hook' | 'import' | 'store';
 
 /** Context for a project (its root + the account's config dir) or for the global layer of an account. */
 export function contextFor(opts: { projectId?: string | null; accountId?: string | null }): Ctx {
@@ -165,13 +165,19 @@ export function writeFile(ctx: Ctx, req: WriteRequest): ChangeRecord {
 
   if (after === null) {
     fs.rmSync(r.abs, { force: true });
-    // remove an empty skill folder
-    if (r.kind === 'skill') { try { fs.rmdirSync(path.dirname(r.abs)); } catch { /* not empty */ } }
+    // remove folders left empty (skill folder, sub-folders, command namespace folder), never the skills/commands root
+    if (r.kind === 'skill' || r.kind === 'skill-file' || r.kind === 'command') {
+      const layerRoot = r.layer === 'project' ? ctx.projectRoot! : ctx.configDir;
+      const stop = path.join(layerRoot, ...(r.kind === 'command' ? commandsDirRel(r.layer) : skillsDirRel(r.layer)).split('/'));
+      for (let d = path.dirname(r.abs); d !== stop && d.startsWith(stop + path.sep); d = path.dirname(d)) {
+        try { fs.rmdirSync(d); } catch { break; }
+      }
+    }
   } else {
     fs.mkdirSync(path.dirname(r.abs), { recursive: true });
     fs.writeFileSync(r.abs, after, 'utf-8');
     // Personal-mode agents/skills live in .claude/ but must not be committed
-    if (r.layer === 'project' && (r.kind === 'skill' || r.kind === 'command') && ctx.projectId) {
+    if (r.layer === 'project' && (r.kind === 'skill' || r.kind === 'skill-file' || r.kind === 'command') && ctx.projectId) {
       const p = getProject(ctx.projectId);
       if (p?.harnessMode === 'personal' && current === null) ensureLocalIgnored(ctx.projectRoot!, [r.rel]);
     }

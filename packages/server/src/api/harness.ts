@@ -8,6 +8,7 @@ import {
 } from '../core/harness/service.js';
 import { assistTurn, threadMessages, clearThread } from '../core/harness/assist.js';
 import { classifyKey } from '../core/harness/files.js';
+import { exportBundle, parseBundle, previewImport } from '../core/harness/transfer.js';
 
 const Target = z.object({
   projectId: z.string().optional(),
@@ -19,7 +20,7 @@ const WriteBody = Target.extend({
   text: z.string().max(2_000_000).nullable(),
   expectedHash: z.string(),
   reason: z.string().min(1).max(500),
-  source: z.enum(['manual', 'bootstrap', 'proposal', 'hook-library', 'revert']).default('manual'),
+  source: z.enum(['manual', 'bootstrap', 'proposal', 'hook-library', 'revert', 'import']).default('manual'),
 });
 
 const ModelName = z.string().regex(/^[A-Za-z0-9._-]{1,60}$/);
@@ -81,6 +82,23 @@ export function registerHarnessRoutes(app: FastifyInstance): void {
     try {
       const b = Target.extend({ key: z.string(), toKey: z.string(), keepSource: z.boolean().default(false), reason: z.string().min(1).max(500) }).parse(req.body ?? {});
       return reply.code(201).send(moveFile(contextFor(b), b.key, b.toKey, b));
+    } catch (e) { return fail(reply, e); }
+  });
+
+  // Skill transfer: export chosen skills/commands as one JSON bundle, preview importing one
+  app.post('/api/harness/export', async (req, reply) => {
+    try {
+      const b = Target.extend({ keys: z.array(z.string().min(1)).min(1).max(500) }).parse(req.body ?? {});
+      return exportBundle(contextFor(b), b.keys);
+    } catch (e) { return fail(reply, e); }
+  });
+
+  app.post('/api/harness/import-preview', async (req, reply) => {
+    try {
+      const b = Target.extend({ layer: z.enum(['project', 'global']), bundle: z.unknown() }).parse(req.body ?? {});
+      const ctx = contextFor(b);
+      if (b.layer === 'project' && !ctx.projectId) return reply.code(400).send({ error: '프로젝트를 고르세요' });
+      return { items: previewImport(ctx, parseBundle(b.bundle), b.layer) };
     } catch (e) { return fail(reply, e); }
   });
 

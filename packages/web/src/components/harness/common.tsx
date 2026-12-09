@@ -118,12 +118,17 @@ export interface PendingWrite {
   reason: string;
   files: Array<DiffFile & { key: string; text: string | null; expectedHash: string }>;
   applyLabel?: string;
+  /** Replaces the default "when does this take effect" line (skill/settings are live, CLAUDE.md is not) */
+  applyNote?: string;
   source?: string;
   onDone?: (changes: ChangeRecord[]) => void;
 }
 
 /** Shared "변경 확인 → 적용" flow with conflict handling. */
-export function useApply(target: Target, runningTerminals: number) {
+export type Writer = (key: string, text: string | null, expectedHash: string, reason: string, source: string) => Promise<ChangeRecord>;
+
+/** `writer` replaces the harness write (e.g. the skill store). Keep it stable (module-level). */
+export function useApply(target: Target, runningTerminals: number, writer?: Writer) {
   const [pending, setPending] = useState<PendingWrite | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +142,8 @@ export function useApply(target: Target, runningTerminals: number) {
     try {
       const changes: ChangeRecord[] = [];
       for (const f of pending.files) {
-        changes.push(await harnessApi.write(target, f.key, f.text, f.expectedHash, pending.reason, pending.source ?? 'manual'));
+        const source = pending.source ?? 'manual';
+        changes.push(await (writer ? writer(f.key, f.text, f.expectedHash, pending.reason, source) : harnessApi.write(target, f.key, f.text, f.expectedHash, pending.reason, source)));
       }
       const done = pending.onDone;
       setPending(null);
@@ -148,14 +154,14 @@ export function useApply(target: Target, runningTerminals: number) {
     } finally {
       setBusy(false);
     }
-  }, [pending, target]);
+  }, [pending, target, writer]);
 
   const dialog = pending ? (
     <DiffDialog
       title={pending.title}
       files={pending.files}
       reason={pending.reason}
-      applyNote={applyNoteFor(pending.files.map((f) => f.key), runningTerminals)}
+      applyNote={pending.applyNote ?? applyNoteFor(pending.files.map((f) => f.key), runningTerminals)}
       applyLabel={pending.applyLabel}
       busy={busy}
       error={error}

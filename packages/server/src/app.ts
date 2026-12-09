@@ -11,6 +11,7 @@ import { registerAccountRoutes } from './api/accounts.js';
 import { registerHookRoutes } from './api/hooks.js';
 import { registerConfigRoutes } from './api/config.js';
 import { registerHarnessRoutes } from './api/harness.js';
+import { registerSkillStoreRoutes } from './api/skill-store.js';
 import { registerHookLibraryRoutes } from './api/hook-library.js';
 import { registerRunsRoutes } from './api/runs.js';
 import { registerRatchetRoutes } from './api/ratchet.js';
@@ -88,6 +89,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerHookRoutes(app);
   registerConfigRoutes(app);
   registerHarnessRoutes(app);
+  registerSkillStoreRoutes(app);
   registerHookLibraryRoutes(app);
   registerRunsRoutes(app);
   registerRatchetRoutes(app);

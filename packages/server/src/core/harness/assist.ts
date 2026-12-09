@@ -31,6 +31,7 @@ export interface AssistMessage {
 const KIND_GUIDE: Record<HarnessKind, string> = {
   memory: 'This is a Claude Code memory file (CLAUDE.md). It is loaded into every session, so keep it short: one-line rules, commands, structure. Use the existing headings and language.',
   skill: 'This is a Claude Code skill (SKILL.md): YAML frontmatter (name, description) followed by step-by-step instructions.',
+  'skill-file': 'This is a supporting file inside a Claude Code skill folder (referenced from its SKILL.md). Keep its format and language.',
   command: 'This is a Claude Code custom slash command (.claude/commands/<name>.md): optional YAML frontmatter (description, argument-hint, allowed-tools, model) followed by the prompt that runs when the user types /<name>. $ARGUMENTS is replaced with what the user typed after the command. Keep the existing language.',
   settings: 'This is a Claude Code settings JSON file. Keep it valid JSON and keep every key you were not asked to change.',
   mcp: 'This is a .mcp.json file. Keep it valid JSON.',

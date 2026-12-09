@@ -8,6 +8,7 @@ import type { Account, AccountAuthType, DoctorCheck } from '@ai-office/shared';
 import { requestNotificationPermission } from './Notifier';
 import { SecuritySettings } from './SecuritySettings';
 import { OfficeSettings } from './office/OfficeSettings';
+import { SkillTransfer } from './SkillTransfer';
 import { useAppStore } from '../stores/app';
 import {
   ACCENTS, TERMINAL_PRESETS, resolveTerminalTheme,
@@ -40,6 +41,9 @@ export function SettingsView() {
           <TabButton active={tab === 'account'} onClick={() => setTab('account')}>
             계정
           </TabButton>
+          <TabButton active={tab === 'skills'} onClick={() => setTab('skills')}>
+            스킬 옮기기
+          </TabButton>
           <TabButton active={tab === 'security'} onClick={() => setTab('security')}>
             보안 · 원격 접속
           </TabButton>
@@ -57,6 +61,7 @@ export function SettingsView() {
         {tab === 'terminal' && <TerminalSettings />}
         {tab === 'office' && <OfficeSettings />}
         {tab === 'account' && <AccountSettings />}
+        {tab === 'skills' && <SkillTransfer />}
         {tab === 'security' && <SecuritySettings />}
       </div>
     </div>

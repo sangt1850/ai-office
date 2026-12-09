@@ -1,7 +1,7 @@
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { api } from '../api/client';
 
-export type HarnessKind = 'memory' | 'skill' | 'command' | 'settings' | 'mcp';
+export type HarnessKind = 'memory' | 'skill' | 'skill-file' | 'command' | 'settings' | 'mcp';
 export type HarnessScope = 'global' | 'team' | 'personal';
 
 export interface Issue { level: 'error' | 'warn'; message: string; line: number | null }
@@ -68,6 +68,36 @@ export function qs(t: Target, extra: Record<string, string> = {}): string {
   return p.toString();
 }
 
+/** Skill transfer bundle (a JSON file moved between PCs). The server validates it on import. */
+export interface SkillBundle {
+  format: 'ai-office-skills';
+  version: 1;
+  exportedAt: string;
+  items: Array<{ kind: 'skill' | 'command'; name: string; files: Array<{ path: string; text: string }> }>;
+  skipped: Array<{ name: string; path: string; reason: string }>;
+}
+export type TransferStatus = 'new' | 'same' | 'changed';
+export interface ImportPreviewItem {
+  kind: 'skill' | 'command';
+  name: string;
+  status: TransferStatus | 'invalid';
+  error: string | null;
+  scope: HarnessScope;
+  files: Array<{ key: string; path: string; status: TransferStatus; before: string; after: string; expectedHash: string }>;
+  extraFiles: string[];
+}
+
+/** Skill store (`skill-store/` in the AI Office repo) */
+export interface StoreItem {
+  id: string;
+  kind: 'skill' | 'command';
+  name: string;
+  key: string;
+  files: Array<{ key: string; path: string; bytes: number; hash: string }>;
+  bytes: number;
+  savedAt: string;
+}
+
 export const EMPTY_HASH = 'e3b0c44298fc1c149afbf4c8996fb924';
 
 export const harnessApi = {
@@ -81,6 +111,9 @@ export const harnessApi = {
   revert: (t: Target, id: number, expectedHash: string) => api<ChangeRecord>(`/api/harness/changes/${id}/revert`, { method: 'POST', body: JSON.stringify({ ...t, expectedHash }) }),
   move: (t: Target, key: string, toKey: string, keepSource: boolean, reason: string) =>
     api('/api/harness/move', { method: 'POST', body: JSON.stringify({ ...t, key, toKey, keepSource, reason }) }),
+  exportSkills: (t: Target, keys: string[]) => api<SkillBundle>('/api/harness/export', { method: 'POST', body: JSON.stringify({ ...t, keys }) }),
+  importPreview: (t: Target, layer: 'project' | 'global', bundle: unknown) =>
+    api<{ items: ImportPreviewItem[] }>('/api/harness/import-preview', { method: 'POST', body: JSON.stringify({ ...t, layer, bundle }) }),
   effective: (t: Target) => api<Effective>(`/api/harness/effective?${qs(t)}`),
   check: (t: Target, request: string) => api<CheckResult>('/api/harness/check', { method: 'POST', body: JSON.stringify({ ...t, request }) }),
   rulePreview: (t: Target, key: string, action: 'add' | 'remove', kind: 'allow' | 'ask' | 'deny', rule: string) =>
@@ -89,6 +122,15 @@ export const harnessApi = {
   assistClear: (threadKey: string) => api(`/api/harness/assist?threadKey=${encodeURIComponent(threadKey)}`, { method: 'DELETE' }),
   assist: (t: Target, body: { threadKey: string; key: string; draft: string; message: string; model?: string; context?: string; readDirs?: string[] }) =>
     api<{ reply: string; draft: string | null; draftVersion: number | null; messages: AssistMessage[] }>('/api/harness/assist', { method: 'POST', body: JSON.stringify({ ...t, ...body }) }),
+};
+
+export const skillStoreApi = {
+  list: () => api<{ dir: string; items: StoreItem[] }>('/api/skill-store'),
+  bundle: (ids?: string[]) => api<SkillBundle>('/api/skill-store/bundle', { method: 'POST', body: JSON.stringify(ids ? { ids } : {}) }),
+  uploadPreview: (t: Target, keys: string[]) =>
+    api<{ items: ImportPreviewItem[]; skipped: SkillBundle['skipped'] }>('/api/skill-store/upload-preview', { method: 'POST', body: JSON.stringify({ ...t, keys }) }),
+  write: (key: string, text: string | null, expectedHash: string, reason: string) =>
+    api<ChangeRecord>('/api/skill-store/write', { method: 'POST', body: JSON.stringify({ key, text, expectedHash, reason }) }),
 };
 
 export interface EffectiveRule { kind: 'allow' | 'ask' | 'deny'; rule: string; sourceKey: string; sourceLabel: string }

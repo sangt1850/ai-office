@@ -7,7 +7,7 @@ import { relativeTime, sqliteTime } from '../../lib/format';
 import { SectionHeader } from './common';
 import { useUsage } from '../../lib/usage';
 
-const SOURCE_LABEL: Record<string, string> = { manual: '수동', bootstrap: 'Bootstrap', proposal: '제안', revert: '되돌리기', move: '이동', 'hook-library': '훅 라이브러리', 'status-hook': '상태 훅' };
+const SOURCE_LABEL: Record<string, string> = { manual: '수동', bootstrap: 'Bootstrap', proposal: '제안', revert: '되돌리기', move: '이동', 'hook-library': '훅 라이브러리', 'status-hook': '상태 훅', import: '가져오기' };
 
 export function Overview({ project, files }: { project: Project; files: FileList }) {
   const openHarness = useAppStore((s) => s.openHarness);

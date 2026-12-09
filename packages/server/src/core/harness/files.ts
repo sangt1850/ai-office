@@ -10,13 +10,16 @@
  *
  * Commands (.claude/commands/<name>.md, one optional sub-folder for namespacing) are the older
  * form of skills; Claude Code still loads them as /<name>, so they are part of the harness too.
+ *
+ * Skill files (kind 'skill-file') are the other text files inside a skill folder, e.g.
+ * skills/<name>/references/api.md. They are not listed on their own; skill transfer writes them.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
-export type HarnessKind = 'memory' | 'skill' | 'command' | 'settings' | 'mcp';
+export type HarnessKind = 'memory' | 'skill' | 'skill-file' | 'command' | 'settings' | 'mcp';
 export type HarnessScope = 'global' | 'team' | 'personal';
 export type Layer = 'project' | 'global';
 
@@ -38,6 +41,10 @@ export interface HarnessFile {
 }
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/** One path segment inside a skill folder (no leading dot, no separators). */
+const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,99}$/;
+/** Deepest skill sub-file: <name>/a/b/c/d/file */
+const MAX_SKILL_DEPTH = 6;
 
 const PROJECT_FIXED: Array<{ rel: string; kind: HarnessKind }> = [
   { rel: 'CLAUDE.md', kind: 'memory' },
@@ -84,6 +91,9 @@ export function classifyKey(key: string): { layer: Layer; rel: string; kind: Har
     if (parts.length === 2 && parts[1] === 'SKILL.md' && NAME.test(parts[0]!)) {
       return { layer, rel, kind: 'skill', name: parts[0]! };
     }
+    if (parts.length >= 2 && parts.length <= MAX_SKILL_DEPTH && NAME.test(parts[0]!) && parts.slice(1).every((x) => SEGMENT.test(x) && !x.endsWith('.') && !x.endsWith(' '))) {
+      return { layer, rel, kind: 'skill-file', name: parts[0]! };
+    }
   }
   if (rel.startsWith(commandsPrefix)) {
     const parts = rel.slice(commandsPrefix.length).split('/');
@@ -98,6 +108,14 @@ export function classifyKey(key: string): { layer: Layer; rel: string; kind: Har
 
 export function skillKey(layer: Layer, name: string): string {
   return layer === 'project' ? `project:.claude/skills/${name}/SKILL.md` : `global:skills/${name}/SKILL.md`;
+}
+
+/** Root folder of a layer's skills / commands, relative to the layer root. */
+export function skillsDirRel(layer: Layer): string {
+  return layer === 'project' ? '.claude/skills' : 'skills';
+}
+export function commandsDirRel(layer: Layer): string {
+  return layer === 'project' ? '.claude/commands' : 'commands';
 }
 
 export function isValidName(name: string): boolean {

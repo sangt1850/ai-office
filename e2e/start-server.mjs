@@ -39,6 +39,11 @@ if (!live) {
   env.AIOFFICE_FAKE_ASSIST = '1';
 }
 
+// Skill store lives in the repo by default; E2E uses its own folder so the real skill-store/ is never touched
+const skillStore = path.join(root, 'e2e', '.data', 'skill-store');
+fs.rmSync(skillStore, { recursive: true, force: true });
+env.AI_OFFICE_SKILL_STORE = skillStore;
+
 // Git account discovery reads a fixture "home", never the developer's real ~/.git-credentials or ~/.ssh
 const fakeHome = path.join(root, 'e2e', '.data', 'fake-home');
 fs.rmSync(fakeHome, { recursive: true, force: true });

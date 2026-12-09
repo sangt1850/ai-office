@@ -5,7 +5,7 @@ import { relativeTime, sqliteTime } from '../../lib/format';
 import { DiffDialog } from '../DiffDialog';
 import { Btn, SectionHeader, toScope } from './common';
 
-const SOURCE: Record<string, string> = { manual: '수동', bootstrap: 'Bootstrap', proposal: '제안', revert: '되돌리기', move: '이동', 'hook-library': '훅 라이브러리' };
+const SOURCE: Record<string, string> = { manual: '수동', bootstrap: 'Bootstrap', proposal: '제안', revert: '되돌리기', move: '이동', 'hook-library': '훅 라이브러리', import: '가져오기' };
 
 export function HistoryView({ target, files }: { target: Target; files: FileList }) {
   const [list, setList] = useState<ChangeRecord[] | null>(null);
