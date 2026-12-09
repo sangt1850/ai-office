@@ -32,6 +32,7 @@ export function ProposalsView() {
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState<string | null>(null);
+  const [phonePane, setPhonePane] = useState<'list' | 'detail'>('list');
   const [error, setError] = useState<string | null>(null);
   const openRuns = useAppStore((s) => s.openRuns);
   const { open, dialog } = useApply(detail ? { projectId: detail.candidate.projectId } : {}, 0);
@@ -111,83 +112,87 @@ export function ProposalsView() {
   const c = detail?.candidate;
   return (
     <div className="flex-1 flex flex-col h-full bg-zinc-900 overflow-hidden">
-      <header className="flex items-center gap-3 px-6 py-4 border-b border-zinc-800 flex-wrap">
-        <h1 className="text-[20px] font-semibold text-zinc-100">제안함</h1>
-        <span className="text-[13px] text-zinc-400">승인하기 전에는 아무 파일도 바뀌지 않습니다</span>
-        <div className="ml-auto flex items-center gap-2 flex-wrap">
-          {scanMsg && <span className="text-[12px] text-zinc-400" role="status">{scanMsg}</span>}
+      <header className="shrink-0 flex items-center gap-x-4 gap-y-2 px-4 md:px-6 py-5 border-b border-zinc-800 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-[22px] leading-6 font-semibold text-zinc-100">제안함</h1>
+          <span className="block text-[14px] text-zinc-400 mt-1">승인하기 전에는 아무 파일도 바뀌지 않습니다</span>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {scanMsg && <span className="text-[13px] text-zinc-400" role="status">{scanMsg}</span>}
           <Btn onClick={() => void scan()} disabled={scanning}>{scanning ? '분석 중…' : '지금 분석'}</Btn>
         </div>
       </header>
-      <div className="flex items-center gap-2 px-6 py-2.5 border-b border-zinc-800 flex-wrap">
-        <div role="group" aria-label="상태" className="flex border border-zinc-700 rounded-lg overflow-hidden">
-          <button aria-pressed={status === 'open'} onClick={() => setStatus('open')} className={`px-3 py-1 text-[13px] ${status === 'open' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}>열린 제안</button>
-          <button aria-pressed={status === 'done'} onClick={() => setStatus('done')} className={`px-3 py-1 text-[13px] ${status === 'done' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}>처리됨</button>
+      <div className="shrink-0 flex items-center gap-2 px-4 md:px-6 py-3 border-b border-zinc-800 flex-wrap">
+        <div role="group" aria-label="상태" className="segmented">
+          <button aria-pressed={status === 'open'} onClick={() => setStatus('open')}>열린 제안</button>
+          <button aria-pressed={status === 'done'} onClick={() => setStatus('done')}>처리됨</button>
         </div>
         <div role="group" aria-label="범위" className="flex gap-1.5 flex-wrap">
-          <button aria-pressed={scope === 'all'} onClick={() => setScope('all')} className={`px-3 py-1 rounded-full text-[13px] border ${scope === 'all' ? 'border-blue-500 bg-blue-950 text-blue-100' : 'border-zinc-700 text-zinc-300'}`}>전체 {list?.filter((x) => (status === 'open' ? x.status === 'open' : x.status !== 'open')).length ?? 0}</button>
+          <button aria-pressed={scope === 'all'} onClick={() => setScope('all')} className={`inline-flex items-center h-9 md:h-7 px-3 rounded-full text-[14px] border ${scope === 'all' ? 'border-blue-500 bg-blue-950 text-blue-100' : 'border-zinc-700 text-zinc-300'}`}>전체 {list?.filter((x) => (status === 'open' ? x.status === 'open' : x.status !== 'open')).length ?? 0}</button>
           {projects.map(([id, name]) => (
-            <button key={id} aria-pressed={scope === id} onClick={() => setScope(id)} className={`px-3 py-1 rounded-full text-[13px] border ${scope === id ? 'border-blue-500 bg-blue-950 text-blue-100' : 'border-zinc-700 text-zinc-300'}`}>{name}</button>
+            <button key={id} aria-pressed={scope === id} onClick={() => setScope(id)} className={`inline-flex items-center h-9 md:h-7 px-3 rounded-full text-[14px] border ${scope === id ? 'border-blue-500 bg-blue-950 text-blue-100' : 'border-zinc-700 text-zinc-300'}`}>{name}</button>
           ))}
         </div>
       </div>
 
       <div className="flex flex-1 min-h-0">
-        <ul aria-label="제안 목록" className="w-[300px] shrink-0 border-r border-zinc-800 p-2.5 overflow-y-auto space-y-1">
-          {list && shown.length === 0 && <li className="px-2 py-3 text-[13px] text-zinc-500">{status === 'open' ? '열린 제안이 없습니다. 실수가 반복되면 여기에 쌓입니다.' : '처리한 제안이 없습니다.'}</li>}
+        <ul aria-label="제안 목록" className={`${phonePane === 'detail' ? 'hidden md:block' : ''} w-full md:w-[300px] shrink-0 md:border-r border-zinc-800 p-2 overflow-y-auto space-y-0.5`}>
+          {list && shown.length === 0 && <li className="px-3 py-2.5 text-[14px] text-zinc-400">{status === 'open' ? '열린 제안이 없습니다. 실수가 반복되면 여기에 쌓입니다.' : '처리한 제안이 없습니다.'}</li>}
           {shown.map((x) => (
             <li key={x.id}>
-              <button onClick={() => setSel(x.id)} aria-pressed={sel === x.id} data-testid="proposal-item"
-                className={`w-full text-left px-3 py-2.5 rounded-lg border flex flex-col gap-1 ${sel === x.id ? 'bg-slate-800 border-blue-500' : 'border-transparent hover:bg-zinc-800/60'}`}>
-                <span className="flex items-center gap-2 text-[12px] text-zinc-400"><span>{x.projectName}</span><span className="ml-auto border border-zinc-700 rounded px-1.5 text-zinc-300">{x.status === 'open' ? ACTION[x.action] : x.status === 'applied' ? '적용됨' : '거절됨'}</span></span>
-                <span className="text-[13px] font-medium text-zinc-100">{x.title}</span>
-                <span className="text-[11px] text-zinc-500">{SIGNAL[x.signal] ?? x.signal} · {x.occurrences}회</span>
+              <button onClick={() => { setSel(x.id); setPhonePane('detail'); }} aria-pressed={sel === x.id} data-testid="proposal-item"
+                className={`w-full text-left px-3 py-2.5 rounded-md border flex flex-col gap-1 ${sel === x.id ? 'bg-slate-800 border-blue-500' : 'border-transparent hover:bg-zinc-800/60'}`}>
+                <span className="flex items-center gap-2 text-[13px] text-zinc-400"><span>{x.projectName}</span><span className="badge ml-auto border border-zinc-700 text-zinc-300">{x.status === 'open' ? ACTION[x.action] : x.status === 'applied' ? '적용됨' : '거절됨'}</span></span>
+                <span className="text-[14px] font-medium text-zinc-100">{x.title}</span>
+                <span className="text-[12px] text-zinc-400">{SIGNAL[x.signal] ?? x.signal} · {x.occurrences}회</span>
               </button>
             </li>
           ))}
         </ul>
 
-        <section aria-label="제안 상세" className="flex-1 min-w-0 overflow-y-auto p-6 space-y-4">
-          {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
+        <div className={`${phonePane === 'list' ? 'hidden md:flex' : 'flex'} flex-col lg:flex-row flex-1 min-w-0 min-h-0 overflow-y-auto lg:overflow-visible`}>
+        <section aria-label="제안 상세" className="shrink-0 lg:shrink lg:flex-1 min-w-0 lg:overflow-y-auto px-4 md:px-6 py-5 space-y-4">
+          <button onClick={() => setPhonePane('list')} className="btn btn-sm btn-ghost md:hidden">← 목록</button>
+          {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
           {c && detail && (
             <>
-              <div>
-                <div className="text-[12px] text-zinc-400">{c.projectName} · {CATEGORY[c.category]} · {SIGNAL[c.signal] ?? c.signal} {c.occurrences}회</div>
-                <h2 className="text-[18px] font-semibold text-zinc-100 mt-1" data-testid="proposal-title">{c.title}</h2>
+              <div className="space-y-1">
+                <div className="text-[13px] text-zinc-400">{c.projectName} · {CATEGORY[c.category]} · {SIGNAL[c.signal] ?? c.signal} {c.occurrences}회</div>
+                <h2 className="text-[22px] leading-6 font-semibold text-zinc-100" data-testid="proposal-title">{c.title}</h2>
               </div>
-              <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
-                <dt className="text-zinc-500">근거</dt>
+              <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[14px]">
+                <dt className="text-zinc-400">근거</dt>
                 <dd className="space-y-1" data-testid="proposal-evidence">
                   {c.evidence.map((e, i) => (
                     <div key={i} className="text-zinc-300">
                       {e.text}
-                      {e.sessionId && <button onClick={() => openRuns(c.projectId, e.sessionId)} className="ml-2 text-[12px] text-blue-300 hover:text-blue-200">기록 보기</button>}
+                      {e.sessionId && <button onClick={() => openRuns(c.projectId, e.sessionId)} className="ml-2 text-[13px] text-blue-300 hover:text-blue-200">기록 보기</button>}
                     </div>
                   ))}
                 </dd>
-                <dt className="text-zinc-500">처방</dt><dd className="text-zinc-200">{c.prescription}</dd>
-                <dt className="text-zinc-500">위치</dt><dd className="flex items-center gap-2"><span className="font-mono text-[12px] text-zinc-300">{detail.draft.key.replace(/^[a-z]+:/, '')}</span><ScopeBadge scope={detail.draft.scope} /></dd>
-                {c.status === 'rejected' && (<><dt className="text-zinc-500">거절</dt><dd className="text-zinc-300">{c.rejectReason ?? '(이유 없음)'} · 같은 신호로 다시 제안하지 않습니다</dd></>)}
-                {c.status === 'applied' && (<><dt className="text-zinc-500">적용</dt><dd className="text-emerald-300">적용됨{c.changeId ? ` · 변경 #${c.changeId}` : ''} · {relativeTime(sqliteTime(c.updatedAt))}</dd></>)}
+                <dt className="text-zinc-400">처방</dt><dd className="text-zinc-200">{c.prescription}</dd>
+                <dt className="text-zinc-400">위치</dt><dd className="flex items-center gap-2 min-w-0"><span className="font-mono text-[13px] text-zinc-300 min-w-0 break-all">{detail.draft.key.replace(/^[a-z]+:/, '')}</span><ScopeBadge scope={detail.draft.scope} /></dd>
+                {c.status === 'rejected' && (<><dt className="text-zinc-400">거절</dt><dd className="text-zinc-300">{c.rejectReason ?? '(이유 없음)'} · 같은 신호로 다시 제안하지 않습니다</dd></>)}
+                {c.status === 'applied' && (<><dt className="text-zinc-400">적용</dt><dd className="text-emerald-300">적용됨{c.changeId ? ` · 변경 #${c.changeId}` : ''} · {relativeTime(sqliteTime(c.updatedAt))}</dd></>)}
               </dl>
               {c.status === 'open' && (
                 <div className="border border-zinc-800 rounded-lg overflow-hidden">
-                  <div className="flex items-center gap-2 px-3 py-2 bg-zinc-950/60 border-b border-zinc-800 text-[12px]">
-                    <span className="font-mono text-zinc-300 flex-1">{detail.draft.key.replace(/^[a-z]+:/, '')}</span>
+                  <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-zinc-950/60 border-b border-zinc-800 text-[13px]">
+                    <span className="font-mono text-zinc-300 flex-1 min-w-0 break-all">{detail.draft.key.replace(/^[a-z]+:/, '')}</span>
                     {c.customDraft !== null && <span className="text-emerald-300">대화로 고친 초안</span>}
                     {c.action === 'edit' && c.customDraft === null && <span className="text-zinc-400">오른쪽 대화 패널에서 어떻게 고칠지 말해 주세요</span>}
                     {detail.draft.deleteFile && <span className="text-red-300">파일 삭제</span>}
                   </div>
-                  <pre className="m-0 py-2 font-mono text-[12px] leading-[1.7] bg-sunken overflow-x-auto max-h-[340px]" data-testid="proposal-diff">
-                    {diff.map((l, i) => l.kind === 'gap' ? <div key={i} className="px-3 text-zinc-600">⋯ {l.count}줄 같음</div>
-                      : <div key={i} className={`px-3 whitespace-pre ${l.kind === 'add' ? 'bg-emerald-950 text-emerald-300' : l.kind === 'del' ? 'bg-red-950/70 text-red-300' : 'text-zinc-500'}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>)}
+                  <pre className="m-0 py-2 font-mono text-[13px] leading-[1.7] bg-sunken overflow-x-auto max-h-[340px]" data-testid="proposal-diff">
+                    {diff.map((l, i) => l.kind === 'gap' ? <div key={i} className="px-3 text-zinc-500">⋯ {l.count}줄 같음</div>
+                      : <div key={i} className={`px-3 whitespace-pre ${l.kind === 'add' ? 'bg-emerald-950 text-emerald-300' : l.kind === 'del' ? 'bg-red-950/70 text-red-300' : 'text-zinc-400'}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>)}
                   </pre>
                 </div>
               )}
               {c.status === 'open' && (
                 rejecting !== null ? (
-                  <div className="flex items-center gap-2 bg-zinc-950/60 border border-zinc-800 rounded-lg px-3 py-2">
-                    <input aria-label="거절 이유" autoFocus value={rejecting} onChange={(e) => setRejecting(e.target.value)} placeholder="거절 이유 (선택)" className="flex-1 bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 text-[13px] text-zinc-100" />
+                  <div className="flex flex-wrap items-center gap-2 bg-zinc-950/60 border border-zinc-800 rounded-lg px-4 py-3">
+                    <input aria-label="거절 이유" autoFocus value={rejecting} onChange={(e) => setRejecting(e.target.value)} placeholder="거절 이유 (선택)" className="field flex-1 min-w-[160px]" />
                     <Btn kind="danger" onClick={() => void doReject()}>거절 확정</Btn>
                     <Btn kind="ghost" onClick={() => setRejecting(null)}>취소</Btn>
                   </div>
@@ -195,18 +200,18 @@ export function ProposalsView() {
                   <div className="flex gap-2 flex-wrap">
                     {c.action === 'rule' && <Btn kind={noDraft ? 'primary' : 'default'} onClick={() => void classify()} disabled={busy}>{busy ? 'Claude가 쓰는 중…' : noDraft ? 'Claude로 규칙 쓰기' : 'Claude로 다시 쓰기'}</Btn>}
                     <Btn onClick={() => setRejecting('')}>거절</Btn>
-                    {noDraft && c.action === 'rule' && <span className="self-center text-[12px] text-zinc-400" data-testid="proposal-nodraft">규칙 문장이 아직 없습니다. Claude로 규칙을 쓰거나 대화 패널로 초안을 만든 뒤 승인할 수 있습니다.</span>}
+                    {noDraft && c.action === 'rule' && <span className="self-center text-[13px] text-zinc-400" data-testid="proposal-nodraft">규칙 문장이 아직 없습니다. Claude로 규칙을 쓰거나 대화 패널로 초안을 만든 뒤 승인할 수 있습니다.</span>}
                     <div className="ml-auto"><Btn kind={noDraft ? 'default' : 'primary'} disabled={noDraft} onClick={approve}>승인하고 적용</Btn></div>
                   </div>
                 )
               )}
             </>
           )}
-          {!c && list && shown.length > 0 && <p className="text-[13px] text-zinc-500">제안을 고르세요.</p>}
+          {!c && list && shown.length > 0 && <p className="text-[14px] text-zinc-400">제안을 고르세요.</p>}
         </section>
 
         {c && detail && c.status === 'open' && !detail.draft.deleteFile && (
-          <div className="w-[340px] shrink-0 min-h-0">
+          <div className="h-[560px] lg:h-auto w-full lg:w-[340px] shrink-0 min-h-0">
             <AssistPanel
               key={c.id}
               target={{ projectId: c.projectId }}
@@ -219,6 +224,7 @@ export function ProposalsView() {
             />
           </div>
         )}
+        </div>
       </div>
       {dialog}
     </div>

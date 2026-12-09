@@ -7,26 +7,29 @@
   --color-raised: #141416;
   --font-sans: 'Pretendard Variable', 'Pretendard', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* Breakpoints match the app shell (lib/layout.ts): phone < 720 <= tablet < 1100 <= desktop */
+  --breakpoint-md: 45rem;
+  --breakpoint-lg: 68.75rem;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
 }
 
 :root {
-  --text-micro: 13px;
+  --text-micro: 12px;
   --text-caption: 13px;
-  --text-label: 13px;
-  --text-body: 14px;
-  --text-body-lg: 15px;
-  --text-title-sm: 16px;
-  --text-title: 18px;
+  --text-label: 14px;
+  --text-body: 15px;
+  --text-body-lg: 16px;
+  --text-title-sm: 17px;
+  --text-title: 22px;
 }
 
 body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--text-body);
-  line-height: 20px;
+  line-height: 1.55;
   background: var(--color-canvas);
   color: var(--app-fg, oklch(0.92 0 0));
   -webkit-font-smoothing: antialiased;
@@ -36,7 +39,79 @@ body {
   box-sizing: border-box;
 }
 
+/*
+ * Shared UI primitives. Colors are the existing palette (zinc surfaces, blue/violet accents);
+ * these classes only fix sizing, spacing and radius so every screen lines up.
+ *
+ * Scale: control height 36px (sm 32px), radius 6px for controls, 8px for cards, 12px for dialogs.
+ * Type (readability first): 12 badge · 13 caption · 14 control/secondary · 15 body · 17 section · 22 page title · 28 stat.
+ * Touch: interactive rows are at least 40px tall; on phones the shell adds 44px targets.
+ */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-md text-[14px] font-medium leading-none whitespace-nowrap shrink-0 transition-colors select-none
+      disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-sm { @apply h-8 px-3 text-[13px]; }
+  .btn-icon { @apply w-9 px-0; }
+  .btn-sm.btn-icon { @apply w-8; }
+  .btn-default { @apply border border-zinc-700 text-zinc-200 enabled:hover:bg-zinc-800; }
+  .btn-ghost { @apply text-zinc-300 enabled:hover:bg-zinc-800 enabled:hover:text-zinc-100; }
+  .btn-primary { @apply bg-blue-600 text-white enabled:hover:bg-blue-500; }
+  .btn-accent { @apply bg-violet-600 text-white enabled:hover:bg-violet-500; }
+  .btn-success { @apply bg-emerald-700 text-white enabled:hover:bg-emerald-600; }
+  .btn-danger { @apply border border-red-900 text-red-300 enabled:hover:bg-red-950; }
+  .btn-danger-solid { @apply bg-red-600 text-white enabled:hover:bg-red-500; }
+
+  .field {
+    @apply h-9 px-3 rounded-md bg-zinc-950 border border-zinc-700 text-[14px] text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors
+      focus:border-violet-500 disabled:opacity-50;
+  }
+  textarea.field { @apply h-auto py-2 leading-relaxed; }
+  .field-sm { @apply h-8 px-2.5 text-[13px]; }
+  .field-label { @apply block text-[13px] font-medium text-zinc-300 mb-1.5; }
+
+  .card { @apply rounded-lg border border-zinc-800 bg-zinc-900; }
+  .card-title { @apply text-[15px] font-semibold text-zinc-100; }
+
+  .badge { @apply inline-flex items-center h-6 px-2 rounded text-[12px] font-medium leading-none whitespace-nowrap shrink-0; }
+  .count { @apply inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[12px] font-medium leading-none tabular-nums; }
+
+  /* Underlined tabs inside a 56px screen bar */
+  .bar-tab {
+    @apply relative flex items-center gap-1.5 h-full px-3.5 text-[15px] font-medium whitespace-nowrap border-b-2 border-transparent text-zinc-400 transition-colors
+      hover:text-zinc-200 aria-selected:text-zinc-100 aria-selected:border-blue-500;
+  }
+  /* Underlined tabs inside a page (one level below the screen bar) */
+  .sub-tab {
+    @apply flex items-center h-11 px-3.5 text-[14px] font-medium whitespace-nowrap border-b-2 border-transparent text-zinc-400 transition-colors
+      hover:text-zinc-300 aria-selected:text-zinc-100 aria-selected:border-violet-500;
+  }
+  /* Two-to-four option switch (편집/미리보기, 폼/원문, 개인/팀) */
+  .segmented { @apply inline-flex items-center h-9 p-0.5 gap-0.5 rounded-md border border-zinc-700 shrink-0; }
+  .segmented > button { @apply h-full px-3 rounded text-[14px] text-zinc-400 transition-colors hover:text-zinc-200; }
+  .segmented > button[aria-selected='true'], .segmented > button[aria-pressed='true'] { @apply bg-zinc-800 text-zinc-100; }
+
+  .screen-bar { @apply flex items-stretch h-14 shrink-0 px-2 md:px-3 gap-1 border-b border-zinc-800 bg-zinc-900 overflow-x-auto no-scrollbar; }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-blue-500);
+  outline-offset: 1px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
 /* Scrollbar styling (colors follow the active theme) */
+/* Hide the scrollbar of horizontally scrolling tab rows (still scrollable by touch/trackpad) */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -51,3 +126,34 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover, oklch(0.45 0 0));
 }
+
+/* Document viewer (colors come from the reading theme via --doc-* variables) */
+.doc-prose { color: var(--doc-fg); word-break: keep-all; overflow-wrap: anywhere; }
+.doc-prose > :first-child { margin-top: 0; }
+.doc-prose h1, .doc-prose h2, .doc-prose h3, .doc-prose h4, .doc-prose h5, .doc-prose h6 {
+  color: var(--doc-heading); font-weight: 700; line-height: 1.3; margin: 1.8em 0 0.6em; scroll-margin-top: 1em;
+}
+.doc-prose h1 { font-size: 2em; padding-bottom: 0.3em; border-bottom: 1px solid var(--doc-border); }
+.doc-prose h2 { font-size: 1.5em; padding-bottom: 0.25em; border-bottom: 1px solid var(--doc-border); }
+.doc-prose h3 { font-size: 1.25em; }
+.doc-prose h4 { font-size: 1.05em; }
+.doc-prose p, .doc-prose ul, .doc-prose ol, .doc-prose blockquote, .doc-prose pre, .doc-prose .doc-table { margin: 0 0 1em; }
+.doc-prose ul { list-style: disc; padding-left: 1.6em; }
+.doc-prose ol { list-style: decimal; padding-left: 1.6em; }
+.doc-prose li { margin: 0.25em 0; }
+.doc-prose li > ul, .doc-prose li > ol { margin: 0.25em 0 0; }
+.doc-prose li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.3em; }
+.doc-prose input[type="checkbox"] { margin-right: 0.4em; vertical-align: middle; }
+.doc-prose a { color: var(--doc-link); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.doc-prose strong { color: var(--doc-heading); font-weight: 700; }
+.doc-prose blockquote { border-left: 4px solid var(--doc-border); padding: 0.2em 1em; color: var(--doc-muted); }
+.doc-prose hr { border: 0; border-top: 1px solid var(--doc-border); margin: 2em 0; }
+.doc-prose code { font-family: var(--font-mono); font-size: 0.86em; background: var(--doc-code-bg); padding: 0.15em 0.4em; border-radius: 4px; }
+.doc-prose pre { background: var(--doc-code-bg); border: 1px solid var(--doc-border); border-radius: 8px; padding: 1em 1.2em; overflow-x: auto; line-height: 1.55; }
+.doc-prose pre code { background: none; padding: 0; font-size: 0.84em; white-space: pre; }
+.doc-prose .doc-table { overflow-x: auto; }
+.doc-prose table { border-collapse: collapse; min-width: 50%; font-size: 0.94em; }
+.doc-prose th, .doc-prose td { border: 1px solid var(--doc-border); padding: 0.45em 0.8em; text-align: left; vertical-align: top; }
+.doc-prose th { background: var(--doc-code-bg); color: var(--doc-heading); font-weight: 600; }
+.doc-prose img { max-width: 100%; height: auto; border-radius: 6px; cursor: zoom-in; }
+.doc-prose del { color: var(--doc-muted); }

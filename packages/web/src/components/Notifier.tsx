@@ -98,18 +98,18 @@ export function Notifier() {
 
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 w-[360px] max-w-[calc(100vw-40px)]" aria-live="polite">
+    <div className="fixed bottom-3 right-3 md:bottom-5 md:right-5 z-50 flex flex-col gap-2 w-[min(360px,calc(100vw-24px))] md:w-[360px] md:max-w-[calc(100vw-40px)]" aria-live="polite">
       {toasts.map((t) => (
         <div
           key={t.id}
           role="status"
           data-testid="toast"
-          className={`flex items-center gap-3 px-3.5 py-3 rounded-xl border shadow-xl ${t.kind === 'waiting' ? 'bg-red-950 border-red-800' : t.kind === 'ops' ? 'bg-amber-950 border-amber-800' : 'bg-emerald-950 border-emerald-800'}`}
+          className={`flex items-center gap-3 px-4 py-3 rounded-lg border shadow-xl ${t.kind === 'waiting' ? 'bg-red-950 border-red-800' : t.kind === 'ops' ? 'bg-amber-950 border-amber-800' : 'bg-emerald-950 border-emerald-800'}`}
         >
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${t.kind === 'waiting' ? 'bg-red-400' : t.kind === 'ops' ? 'bg-amber-400' : 'bg-emerald-400'}`} />
           <div className="flex-1 min-w-0">
-            <div className="text-[13px] font-semibold text-zinc-100 truncate">{t.title}</div>
-            <div className="text-[12px] text-zinc-300 truncate">{t.body}</div>
+            <div className="text-[14px] font-semibold text-zinc-100 truncate">{t.title}</div>
+            <div className="text-[13px] text-zinc-300 truncate">{t.body}</div>
           </div>
           <button
             onClick={() => {
@@ -118,11 +118,11 @@ export function Notifier() {
               else openTerminal(t.projectId, t.ptyId);
               setToasts((p) => p.filter((x) => x.id !== t.id));
             }}
-            className="text-[13px] text-zinc-100 underline underline-offset-2 hover:text-white shrink-0"
+            className="text-[14px] text-zinc-100 underline underline-offset-2 hover:text-white shrink-0"
           >
             보기
           </button>
-          <button aria-label="알림 닫기" onClick={() => setToasts((p) => p.filter((x) => x.id !== t.id))} className="text-zinc-400 hover:text-white shrink-0">×</button>
+          <button aria-label="알림 닫기" onClick={() => setToasts((p) => p.filter((x) => x.id !== t.id))} className="btn btn-sm btn-icon text-zinc-400 hover:text-white">×</button>
         </div>
       ))}
     </div>

@@ -33,12 +33,12 @@ export function DashboardView() {
     return () => { clearInterval(t); off(); };
   }, [load]);
 
-  if (!ov && error) return <div className="flex-1 p-6 text-[13px] text-red-300">{error}</div>;
+  if (!ov && error) return <div className="flex-1 p-4 md:p-6 text-[14px] text-red-300">{error}</div>;
   if (!ov) {
     return (
       <div className="flex-1 h-full flex flex-col bg-zinc-900 overflow-hidden" data-testid="dashboard-loading">
         <PageHeader title="대시보드" sub={<Skeleton className="h-3.5 w-64 mt-1" />} />
-        <SkeletonRegion label="대시보드를 불러오는 중" className="flex-1 overflow-hidden px-6 py-5 space-y-6">
+        <SkeletonRegion label="대시보드를 불러오는 중" className="flex-1 overflow-hidden px-4 md:px-6 py-5 space-y-6">
           <div className="grid grid-cols-2 xl:grid-cols-5 gap-3">
             {Array.from({ length: 5 }, (_, i) => <SkeletonCard key={i} />)}
           </div>
@@ -59,7 +59,7 @@ export function DashboardView() {
   return (
     <div className="flex-1 h-full flex flex-col bg-zinc-900 overflow-hidden" data-testid="dashboard">
       <PageHeader title="대시보드" sub={`${ov.host.hostname} · ${ov.host.platform} ${ov.host.arch} · 가동 ${formatUptime(ov.uptimeSec)}`} />
-      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+      <div className="flex-1 overflow-y-auto px-4 md:px-6 py-5 space-y-6">
         <div className="grid grid-cols-2 xl:grid-cols-5 gap-3">
           <StatCard testId="card-cpu" title={`CPU · ${ov.host.cpuCount}코어`} value={s ? `${s.cpu}%` : '—'} tone={levelClass(s?.cpu ?? null)}
             sub={s?.load1 !== null && s?.load1 !== undefined ? `load ${s.load1}` : ov.host.cpuModel}>
@@ -82,33 +82,34 @@ export function DashboardView() {
 
         <AlertList alerts={ov.alerts} />
 
-        <section className="space-y-2">
-          <h2 className="text-[15px] font-semibold text-zinc-200">프로젝트</h2>
+        <section className="space-y-3">
+          <h2 className="text-[17px] font-semibold text-zinc-200">프로젝트</h2>
           {ov.projects.length === 0 ? <Empty>등록된 프로젝트가 없습니다</Empty> : (
-            <table className="w-full text-[13px]" data-testid="project-ops-table">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[880px] lg:min-w-0 text-[14px]" data-testid="project-ops-table">
               <thead>
-                <tr className="text-left text-zinc-500 border-b border-zinc-800">
-                  <th className="font-normal py-1.5">프로젝트</th>
-                  <th className="font-normal">터미널</th>
-                  <th className="font-normal">오류</th>
-                  <th className="font-normal">개발 서버</th>
-                  <th className="font-normal">헬스체크</th>
-                  <th className="font-normal">Git</th>
-                  <th className="font-normal">CPU</th>
-                  <th className="font-normal">메모리</th>
-                  <th className="font-normal">프로세스</th>
+                <tr className="text-left text-[13px] text-zinc-400 border-b border-zinc-800">
+                  <th className="font-medium py-2 pr-3">프로젝트</th>
+                  <th className="font-medium py-2 px-3">터미널</th>
+                  <th className="font-medium py-2 px-3">오류</th>
+                  <th className="font-medium py-2 px-3">개발 서버</th>
+                  <th className="font-medium py-2 px-3">헬스체크</th>
+                  <th className="font-medium py-2 px-3">Git</th>
+                  <th className="font-medium py-2 px-3">CPU</th>
+                  <th className="font-medium py-2 px-3">메모리</th>
+                  <th className="font-medium py-2 px-3">프로세스</th>
                 </tr>
               </thead>
               <tbody>
                 {ov.projects.map((p) => (
                   <tr key={p.id} className="border-b border-zinc-800/60 text-zinc-300 hover:bg-zinc-800/40">
-                    <td className="py-1.5">
+                    <td className="py-2.5 pr-3">
                       <button className="text-zinc-100 hover:underline" onClick={() => setProject(p.id)}>{p.name}</button>
-                      <div className="text-[11px] text-zinc-600 truncate max-w-[360px]">{p.rootPath}</div>
+                      <div className="text-[12px] text-zinc-500 truncate max-w-[360px]">{p.rootPath}</div>
                     </td>
-                    <td>{p.terminals}</td>
-                    <td>
-                      {p.issues.open === 0 ? <span className="text-zinc-600">—</span> : (
+                    <td className="py-2.5 px-3">{p.terminals}</td>
+                    <td className="py-2.5 px-3">
+                      {p.issues.open === 0 ? <span className="text-zinc-500">—</span> : (
                         <button className="hover:underline" onClick={() => useAppStore.getState().openIssues({ projectId: p.id })} data-testid="dash-issues">
                           <span className="text-red-300">열림 {p.issues.open}</span>
                           {p.issues.new24h > 0 && <span className="ml-1.5 text-emerald-300">새 {p.issues.new24h}</span>}
@@ -116,66 +117,69 @@ export function DashboardView() {
                         </button>
                       )}
                     </td>
-                    <td>
-                      {p.devservers.total === 0 ? <span className="text-zinc-600">—</span> : (
+                    <td className="py-2.5 px-3">
+                      {p.devservers.total === 0 ? <span className="text-zinc-500">—</span> : (
                         <button className="hover:underline" onClick={() => setCurrentView('devservers')}>
                           <span className={p.devservers.running > 0 ? 'text-emerald-300' : 'text-zinc-400'}>{p.devservers.running}/{p.devservers.total} 실행</span>
                           {p.devservers.crashed > 0 && <span className="ml-1 text-red-300">· 비정상 {p.devservers.crashed}</span>}
                         </button>
                       )}
                     </td>
-                    <td>
-                      {p.probes.total === 0 ? <span className="text-zinc-600">—</span> : (
+                    <td className="py-2.5 px-3">
+                      {p.probes.total === 0 ? <span className="text-zinc-500">—</span> : (
                         <button className="hover:underline" onClick={() => setCurrentView('probes')} data-testid="dash-probes">
                           {p.probes.down > 0 ? <span className="text-red-300">다운 {p.probes.down}</span> : <span className="text-emerald-300">정상 {p.probes.up}/{p.probes.total}</span>}
                         </button>
                       )}
                     </td>
-                    <td>
-                      {!p.git ? <span className="text-zinc-600">—</span> : (
+                    <td className="py-2.5 px-3">
+                      {!p.git ? <span className="text-zinc-500">—</span> : (
                         <button className="hover:underline text-left" onClick={() => setCurrentView('git')} data-testid="dash-git">
-                          <span className="font-mono text-[12px]">{p.git.branch ?? '?'}</span>
+                          <span className="font-mono text-[13px]">{p.git.branch ?? '?'}</span>
                           {p.git.dirty > 0 && <span className="ml-1.5 text-amber-300">변경 {p.git.dirty}곳</span>}
                           {p.git.ahead > 0 && <span className="ml-1.5 text-sky-300">↑{p.git.ahead}</span>}
                           {p.git.behind > 0 && <span className="ml-1.5 text-amber-300">↓{p.git.behind}</span>}
-                          {p.git.repos > 1 && <span className="ml-1.5 text-zinc-500">저장소 {p.git.repos}</span>}
+                          {p.git.repos > 1 && <span className="ml-1.5 text-zinc-400">저장소 {p.git.repos}</span>}
                         </button>
                       )}
                     </td>
-                    <td className="tabular-nums">{p.usage ? `${p.usage.cpu}%` : <span className="text-zinc-600">측정 중</span>}</td>
-                    <td className="tabular-nums">{p.usage ? formatBytes(p.usage.rss) : '—'}</td>
-                    <td className="tabular-nums">{p.usage ? p.usage.processes : '—'}</td>
+                    <td className="py-2.5 px-3 tabular-nums">{p.usage ? `${p.usage.cpu}%` : <span className="text-zinc-500">측정 중</span>}</td>
+                    <td className="py-2.5 px-3 tabular-nums">{p.usage ? formatBytes(p.usage.rss) : '—'}</td>
+                    <td className="py-2.5 px-3 tabular-nums">{p.usage ? p.usage.processes : '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
 
-        <section className="space-y-2">
-          <div className="flex items-center gap-3">
-            <h2 className="text-[15px] font-semibold text-zinc-200 flex-1">부하 상위 프로세스</h2>
-            <button className="text-[13px] text-zinc-400 hover:text-zinc-200" onClick={() => setCurrentView('system')}>전체 프로세스 보기 →</button>
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="text-[17px] font-semibold text-zinc-200 flex-1">부하 상위 프로세스</h2>
+            <button className="text-[14px] text-zinc-400 hover:text-zinc-200" onClick={() => setCurrentView('system')}>전체 프로세스 보기 →</button>
           </div>
           {!ov.top ? <Empty>프로세스 정보를 모으는 중입니다…</Empty> : (
-            <table className="w-full text-[13px]" data-testid="top-processes">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] lg:min-w-0 text-[14px]" data-testid="top-processes">
               <thead>
-                <tr className="text-left text-zinc-500 border-b border-zinc-800">
-                  <th className="font-normal py-1.5">프로세스</th><th className="font-normal">PID</th><th className="font-normal">CPU</th><th className="font-normal">메모리</th><th className="font-normal">소속</th>
+                <tr className="text-left text-[13px] text-zinc-400 border-b border-zinc-800">
+                  <th className="font-medium py-2 pr-3">프로세스</th><th className="font-medium py-2 px-3">PID</th><th className="font-medium py-2 px-3">CPU</th><th className="font-medium py-2 px-3">메모리</th><th className="font-medium py-2 px-3">소속</th>
                 </tr>
               </thead>
               <tbody>
                 {ov.top.map((p) => (
                   <tr key={p.pid} className="border-b border-zinc-800/60 text-zinc-300">
-                    <td className="py-1.5 max-w-[360px] truncate" title={p.cmd}>{p.name}</td>
-                    <td className="tabular-nums text-zinc-500">{p.pid}</td>
-                    <td className={`tabular-nums ${levelClass(p.cpu, 50, 80)}`}>{p.cpu}%</td>
-                    <td className="tabular-nums">{formatBytes(p.rss)}</td>
-                    <td className="text-zinc-400">{ownerText(p.owner)}</td>
+                    <td className="py-2.5 pr-3 max-w-[200px] md:max-w-[360px] truncate" title={p.cmd}>{p.name}</td>
+                    <td className="py-2.5 px-3 tabular-nums text-zinc-400">{p.pid}</td>
+                    <td className={`py-2.5 px-3 tabular-nums ${levelClass(p.cpu, 50, 80)}`}>{p.cpu}%</td>
+                    <td className="py-2.5 px-3 tabular-nums">{formatBytes(p.rss)}</td>
+                    <td className="py-2.5 px-3 text-zinc-400">{ownerText(p.owner)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
       </div>
@@ -185,14 +189,14 @@ export function DashboardView() {
 
 export function AlertList({ alerts }: { alerts: OpsAlert[] }) {
   if (alerts.length === 0) {
-    return <div className="text-[13px] text-emerald-400" data-testid="alerts-none">현재 경고 없음</div>;
+    return <div className="text-[14px] text-emerald-400" data-testid="alerts-none">현재 경고 없음</div>;
   }
   return (
     <ul className="space-y-1.5" data-testid="alerts">
       {alerts.map((a) => (
-        <li key={a.key} className={`px-3 py-2 rounded-lg border text-[13px] ${a.level === 'danger' ? 'bg-red-950/50 border-red-900 text-red-100' : 'bg-amber-950/40 border-amber-900/60 text-amber-100'}`}>
+        <li key={a.key} className={`px-3 py-2 rounded-lg border text-[14px] ${a.level === 'danger' ? 'bg-red-950/50 border-red-900 text-red-100' : 'bg-amber-950/40 border-amber-900/60 text-amber-100'}`}>
           {a.message}
-          <span className="ml-2 text-[12px] opacity-70">{new Date(a.since).toLocaleTimeString()}부터</span>
+          <span className="ml-2 text-[13px] opacity-70">{new Date(a.since).toLocaleTimeString()}부터</span>
         </li>
       ))}
     </ul>

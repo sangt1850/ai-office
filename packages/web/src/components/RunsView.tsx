@@ -39,6 +39,8 @@ export function RunsView({ projectId }: { projectId: string }) {
   const [tool, setTool] = useState<{ id: string; d: ToolDetail | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // phone only: session list or session detail (md and up show both side by side)
+  const [phonePane, setPhonePane] = useState<'list' | 'detail'>('list');
 
   const focus = useAppStore((s) => s.runsFocus);
   const load = () => {
@@ -81,11 +83,11 @@ export function RunsView({ projectId }: { projectId: string }) {
   }, [detail]);
 
   return (
-    <div className="flex h-full min-h-0 bg-zinc-900">
-      <section aria-label="세션 목록" className="w-[320px] shrink-0 border-r border-zinc-800 p-3 overflow-y-auto space-y-2">
-        <div className="flex items-center px-1">
-          <h2 className="text-[16px] font-semibold text-zinc-100 flex-1">실행기록</h2>
-          <button onClick={load} disabled={loading} className="text-[12px] text-zinc-400 hover:text-zinc-100 disabled:opacity-40">{loading ? '불러오는 중…' : '새로고침'}</button>
+    <div className="flex flex-col md:flex-row h-full min-h-0 bg-zinc-900">
+      <section aria-label="세션 목록" className={`${phonePane === 'detail' ? 'hidden md:block' : 'block'} flex-1 min-h-0 md:flex-none w-full md:w-[320px] shrink-0 md:border-r border-zinc-800 p-3 overflow-y-auto space-y-2`}>
+        <div className="flex items-center h-8 px-1">
+          <h2 className="text-[17px] font-semibold text-zinc-100 flex-1">실행기록</h2>
+          <button onClick={load} disabled={loading} className="btn btn-sm -mr-1 text-zinc-400 hover:text-zinc-100">{loading ? '불러오는 중…' : '새로고침'}</button>
         </div>
         {ov && (
           <div className="grid grid-cols-2 gap-2" data-testid="runs-week">
@@ -95,27 +97,30 @@ export function RunsView({ projectId }: { projectId: string }) {
             <Stat label="압축" value={String(ov.week.compactions)} />
           </div>
         )}
-        {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[12px] text-red-200">{error}</div>}
-        {ov?.sessions.length === 0 && <p className="px-1 text-[13px] text-zinc-500">최근 30일 동안 이 프로젝트에서 실행한 세션이 없습니다.</p>}
+        {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
+        {ov?.sessions.length === 0 && <p className="px-1 text-[14px] text-zinc-400">최근 30일 동안 이 프로젝트에서 실행한 세션이 없습니다.</p>}
         {ov?.sessions.map((s) => (
-          <button key={s.sessionId} data-testid="run-item" onClick={() => setSel(s.sessionId)} aria-pressed={sel === s.sessionId}
-            className={`w-full text-left px-3 py-2.5 rounded-lg border flex flex-col gap-1 ${sel === s.sessionId ? 'bg-slate-800 border-blue-500' : 'border-transparent hover:bg-zinc-800/60'}`}>
+          <button key={s.sessionId} data-testid="run-item" onClick={() => { setSel(s.sessionId); setPhonePane('detail'); }} aria-pressed={sel === s.sessionId}
+            className={`w-full text-left px-3 py-2.5 rounded-md border flex flex-col gap-1 ${sel === s.sessionId ? 'bg-slate-800 border-blue-500' : 'border-transparent hover:bg-zinc-800/60'}`}>
             <span className="flex items-center gap-2">
-              <span className="text-[13px] font-medium text-zinc-100 truncate flex-1">{s.firstPrompt ?? '(첫 메시지 없음)'}</span>
+              <span className="text-[14px] font-medium text-zinc-100 truncate flex-1">{s.firstPrompt ?? '(첫 메시지 없음)'}</span>
               {s.openIn && <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="열린 터미널에서 실행 중" />}
             </span>
-            <span className="text-[12px] text-zinc-400">{relativeTime(s.updatedAt)} · {formatDuration(s.durationMs)} · 도구 {s.toolCalls}{s.toolErrors ? ` · 오류 ${s.toolErrors}` : ''}</span>
+            <span className="text-[13px] text-zinc-400">{relativeTime(s.updatedAt)} · {formatDuration(s.durationMs)} · 도구 {s.toolCalls}{s.toolErrors ? ` · 오류 ${s.toolErrors}` : ''}</span>
           </button>
         ))}
       </section>
 
-      <main className="flex-1 min-w-0 flex flex-col min-h-0">
+      <main className={`${phonePane === 'detail' ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 flex-col min-h-0`}>
+        <div className="md:hidden flex items-center px-2 h-11 border-b border-zinc-800 shrink-0">
+          <button className="btn btn-sm btn-ghost" onClick={() => setPhonePane('list')}>← 목록</button>
+        </div>
         {detail && (
           <>
-            <div className="px-5 py-3.5 border-b border-zinc-800 space-y-2.5">
+            <div className="px-4 md:px-6 py-4 border-b border-zinc-800 space-y-3">
               <div className="flex items-baseline gap-3 flex-wrap">
-                <h3 className="text-[16px] font-semibold text-zinc-100" data-testid="run-title">{detail.stats.firstPrompt ?? '(첫 메시지 없음)'}</h3>
-                <span className="text-[12px] text-zinc-400" data-testid="run-summary">
+                <h3 className="text-[17px] font-semibold text-zinc-100 min-w-0 break-words" data-testid="run-title">{detail.stats.firstPrompt ?? '(첫 메시지 없음)'}</h3>
+                <span className="text-[13px] text-zinc-400" data-testid="run-summary">
                   토큰 {formatTokens(detail.stats.tokens.total)} · 턴 {detail.stats.turns} · 서브에이전트 {detail.stats.subagentCalls}
                   {detail.stats.compactions ? ` · 압축 ${detail.stats.compactions}` : ''}
                   {detail.stats.filesRead[0] ? ` · 많이 읽은 파일: ${detail.stats.filesRead[0].path.split('/').pop()} (${detail.stats.filesRead[0].count}회)` : ''}
@@ -124,33 +129,33 @@ export function RunsView({ projectId }: { projectId: string }) {
               <div aria-label="시간 막대" className="relative h-3.5 rounded bg-zinc-800 overflow-hidden">
                 {bar.map((b, i) => <span key={i} title={b.title} className={`absolute top-0 bottom-0 ${b.cls}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} />)}
               </div>
-              <div className="flex gap-4 text-[12px] text-zinc-400 flex-wrap items-center">
+              <div className="flex gap-4 text-[13px] text-zinc-400 flex-wrap items-center">
                 <span><span className="inline-block w-2 h-2 rounded-sm bg-blue-500" /> 도구</span>
                 <span><span className="inline-block w-2 h-2 rounded-sm bg-violet-500" /> 서브에이전트</span>
                 <span><span className="inline-block w-2 h-2 rounded-sm bg-amber-500" /> 오류·거부</span>
-                <div role="group" aria-label="필터" className="ml-auto flex border border-zinc-700 rounded-md overflow-hidden">
+                <div role="group" aria-label="필터" className="ml-auto segmented">
                   {(['all', 'tool', 'error'] as const).map((f) => (
-                    <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={`px-2.5 py-0.5 ${filter === f ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400'}`}>{f === 'all' ? '전체' : f === 'tool' ? '도구' : '오류'}</button>
+                    <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={filter === f ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400'}>{f === 'all' ? '전체' : f === 'tool' ? '도구' : '오류'}</button>
                   ))}
                 </div>
               </div>
             </div>
-            <div className="flex flex-1 min-h-0">
-              <ol className="flex-1 min-w-0 overflow-y-auto p-3 space-y-0.5 text-[13px]" data-testid="run-timeline">
+            <div className="relative flex flex-1 min-h-0">
+              <ol className="flex-1 min-w-0 overflow-y-auto p-3 space-y-0.5 text-[14px]" data-testid="run-timeline">
                 {items.map((i, idx) => (
                   <li key={idx}>
                     {i.kind === 'tool' ? (
                       <button onClick={() => i.toolUseId && openTool(i.toolUseId)} data-testid="run-tool"
                         className={`w-full text-left flex gap-2.5 px-2.5 py-1.5 rounded-md ${tool?.id === i.toolUseId ? 'bg-slate-800 ring-1 ring-blue-500' : 'hover:bg-zinc-800/60'}`}>
-                        <span className="text-zinc-500 w-[64px] shrink-0">{time(i.at)}</span>
+                        <span className="text-zinc-400 w-[64px] shrink-0">{time(i.at)}</span>
                         <span className={`font-mono flex-1 min-w-0 truncate ${i.subagent ? 'text-violet-300' : 'text-zinc-200'}`}>{i.text}</span>
                         {i.denial ? <span className="text-red-300 shrink-0">{DENIAL[i.denial] ?? '거부'}</span>
                           : i.isError ? <span className="text-amber-300 shrink-0">오류</span>
-                            : i.durationMs ? <span className="text-zinc-500 shrink-0">{formatDuration(i.durationMs)}</span> : null}
+                            : i.durationMs ? <span className="text-zinc-400 shrink-0">{formatDuration(i.durationMs)}</span> : null}
                       </button>
                     ) : (
-                      <div className={`flex gap-2.5 px-2.5 py-1.5 ${i.kind === 'prompt' ? 'text-zinc-100 font-medium' : i.kind === 'text' ? 'text-zinc-400' : i.kind === 'api_error' || i.kind === 'hook_error' ? 'text-red-300' : 'text-zinc-500'}`}>
-                        <span className="text-zinc-500 w-[64px] shrink-0 font-normal">{time(i.at)}</span>
+                      <div className={`flex gap-2.5 px-2.5 py-1.5 ${i.kind === 'prompt' ? 'text-zinc-100 font-medium' : i.kind === 'text' ? 'text-zinc-400' : i.kind === 'api_error' || i.kind === 'hook_error' ? 'text-red-300' : 'text-zinc-400'}`}>
+                        <span className="text-zinc-400 w-[64px] shrink-0 font-normal">{time(i.at)}</span>
                         <span className="flex-1 min-w-0 whitespace-pre-wrap break-words">
                           {i.kind === 'prompt' ? `사용자: ${i.text}` : i.kind === 'turn_end' ? `턴 종료${i.durationMs ? ` · ${formatDuration(i.durationMs)}` : ''}` : i.text}
                         </span>
@@ -158,21 +163,21 @@ export function RunsView({ projectId }: { projectId: string }) {
                     )}
                   </li>
                 ))}
-                {detail.truncated && <li className="px-2.5 py-2 text-[12px] text-zinc-500">처음 3,000개 항목만 표시합니다.</li>}
-                {items.length === 0 && <li className="px-2.5 py-2 text-zinc-500">표시할 항목이 없습니다.</li>}
+                {detail.truncated && <li className="px-2.5 py-2 text-[13px] text-zinc-400">처음 3,000개 항목만 표시합니다.</li>}
+                {items.length === 0 && <li className="px-2.5 py-2 text-zinc-400">표시할 항목이 없습니다.</li>}
               </ol>
               {tool && (
-                <aside aria-label="도구 상세" className="w-[380px] shrink-0 border-l border-zinc-800 p-4 overflow-y-auto space-y-2.5 text-[13px]" data-testid="run-tool-detail">
+                <aside aria-label="도구 상세" className="absolute inset-0 z-10 bg-zinc-900 lg:static lg:z-auto lg:bg-transparent w-full lg:w-[380px] shrink-0 lg:border-l border-zinc-800 p-4 overflow-y-auto space-y-3 text-[14px]" data-testid="run-tool-detail">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-zinc-100 flex-1">{tool.d?.name ?? '불러오는 중…'}</span>
-                    <button aria-label="도구 상세 닫기" onClick={() => setTool(null)} className="text-zinc-400 hover:text-zinc-100">×</button>
+                    <button aria-label="도구 상세 닫기" onClick={() => setTool(null)} className="-mr-1.5 btn btn-sm btn-icon text-zinc-400 hover:text-zinc-100 text-[17px]">×</button>
                   </div>
                   {tool.d && (
                     <>
-                      <div className="text-[12px] text-zinc-500">INPUT</div>
-                      <pre className="m-0 p-2.5 bg-sunken rounded-lg font-mono text-[12px] whitespace-pre-wrap break-all text-zinc-300">{tool.d.input}</pre>
-                      <div className="text-[12px] text-zinc-500">RESULT{tool.d.denial ? ` · ${DENIAL[tool.d.denial] ?? tool.d.denial}` : tool.d.isError ? ' · 오류' : ''}</div>
-                      <pre className={`m-0 p-2.5 rounded-lg font-mono text-[12px] whitespace-pre-wrap break-all ${tool.d.isError ? 'bg-amber-950/40 text-amber-100' : 'bg-sunken text-zinc-300'}`}>{tool.d.result || '(결과 없음)'}</pre>
+                      <div className="text-[13px] text-zinc-400">INPUT</div>
+                      <pre className="m-0 p-3 bg-sunken rounded-lg font-mono text-[13px] whitespace-pre-wrap break-all text-zinc-300">{tool.d.input}</pre>
+                      <div className="text-[13px] text-zinc-400">RESULT{tool.d.denial ? ` · ${DENIAL[tool.d.denial] ?? tool.d.denial}` : tool.d.isError ? ' · 오류' : ''}</div>
+                      <pre className={`m-0 p-3 rounded-lg font-mono text-[13px] whitespace-pre-wrap break-all ${tool.d.isError ? 'bg-amber-950/40 text-amber-100' : 'bg-sunken text-zinc-300'}`}>{tool.d.result || '(결과 없음)'}</pre>
                     </>
                   )}
                 </aside>
@@ -180,8 +185,8 @@ export function RunsView({ projectId }: { projectId: string }) {
             </div>
           </>
         )}
-        {!detail && sel && !error && <div className="p-6 text-[13px] text-zinc-500">세션 분석 중…</div>}
-        {!sel && ov && <div className="p-6 text-[13px] text-zinc-500">세션을 고르세요.</div>}
+        {!detail && sel && !error && <div className="px-4 md:px-6 py-5 text-[14px] text-zinc-400">세션 분석 중…</div>}
+        {!sel && ov && <div className="px-4 md:px-6 py-5 text-[14px] text-zinc-400">세션을 고르세요.</div>}
       </main>
     </div>
   );
@@ -189,9 +194,9 @@ export function RunsView({ projectId }: { projectId: string }) {
 
 function Stat({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
-    <div className="bg-zinc-950/60 border border-zinc-800 rounded-lg px-2.5 py-2">
-      <div className="text-[11px] text-zinc-500">{label}</div>
-      <div className={`text-[16px] font-bold ${warn ? 'text-amber-300' : 'text-zinc-100'}`}>{value}</div>
+    <div className="bg-zinc-950/60 border border-zinc-800 rounded-lg px-3 py-2.5">
+      <div className="text-[12px] font-medium text-zinc-400">{label}</div>
+      <div className={`mt-0.5 text-[17px] font-semibold tabular-nums ${warn ? 'text-amber-300' : 'text-zinc-100'}`}>{value}</div>
     </div>
   );
 }

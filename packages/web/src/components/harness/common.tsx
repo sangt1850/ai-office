@@ -17,12 +17,12 @@ export function CodeArea({ value, onChange, issues = [], label, minRows = 18, re
   const issueLines = new Map<number, Issue>();
   for (const i of issues) if (i.line && !issueLines.has(i.line)) issueLines.set(i.line, i);
   return (
-    <div className="flex border border-zinc-800 rounded-lg overflow-hidden bg-sunken font-mono text-[13px] leading-[1.75]">
+    <div className="flex border border-zinc-800 rounded-lg overflow-hidden bg-sunken font-mono text-[14px] leading-[1.75]">
       <div ref={gutter} aria-hidden="true" className="select-none overflow-hidden text-right py-3 bg-zinc-950/70 border-r border-zinc-800" style={{ maxHeight: `${minRows * 1.75 + 1.5}rem` }}>
         {Array.from({ length: lines }, (_, i) => {
           const iss = issueLines.get(i + 1);
           return (
-            <div key={i} className={`px-2.5 ${iss ? (iss.level === 'error' ? 'bg-red-950 text-red-300' : 'bg-amber-950 text-amber-200') : 'text-zinc-600'}`} title={iss?.message}>
+            <div key={i} className={`px-2.5 ${iss ? (iss.level === 'error' ? 'bg-red-950 text-red-300' : 'bg-amber-950 text-amber-200') : 'text-zinc-500'}`} title={iss?.message}>
               {i + 1}
             </div>
           );
@@ -49,7 +49,7 @@ export function IssueList({ issues }: { issues: Issue[] }) {
   return (
     <ul className="space-y-1" data-testid="issues">
       {issues.map((i, idx) => (
-        <li key={idx} className={`px-3 py-1.5 rounded-md text-[13px] ${i.level === 'error' ? 'bg-red-950/70 text-red-200 border border-red-900' : 'bg-amber-950/50 text-amber-100 border border-amber-900/60'}`}>
+        <li key={idx} className={`px-3 py-1.5 rounded-md text-[14px] ${i.level === 'error' ? 'bg-red-950/70 text-red-200 border border-red-900' : 'bg-amber-950/50 text-amber-100 border border-amber-900/60'}`}>
           {i.line ? `${i.line}번째 줄 · ` : ''}{i.message}
         </li>
       ))}
@@ -70,12 +70,12 @@ export function MarkdownPreview({ text }: { text: string }) {
       i++;
       while (i < lines.length && !/^```/.test(lines[i]!)) { buf.push(lines[i]!); i++; }
       i++;
-      out.push(<pre key={key++} className="bg-zinc-950 border border-zinc-800 rounded-md p-3 font-mono text-[12px] overflow-x-auto">{buf.join('\n')}</pre>);
+      out.push(<pre key={key++} className="bg-zinc-950 border border-zinc-800 rounded-md p-3 font-mono text-[13px] overflow-x-auto">{buf.join('\n')}</pre>);
       continue;
     }
     const h = /^(#{1,6})\s+(.*)$/.exec(ln);
     if (h) {
-      const size = ['text-[20px]', 'text-[17px]', 'text-[15px]', 'text-[14px]', 'text-[14px]', 'text-[14px]'][h[1]!.length - 1];
+      const size = ['text-[22px]', 'text-[17px]', 'text-[15px]', 'text-[15px]', 'text-[15px]', 'text-[15px]'][h[1]!.length - 1];
       out.push(<div key={key++} className={`${size} font-semibold text-zinc-100 mt-4 mb-1`}>{inline(h[2]!)}</div>);
       i++;
       continue;
@@ -83,20 +83,20 @@ export function MarkdownPreview({ text }: { text: string }) {
     if (/^\s*([-*]|\d+\.)\s+/.test(ln)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i]!)) { items.push(lines[i]!.replace(/^\s*([-*]|\d+\.)\s+/, '')); i++; }
-      out.push(<ul key={key++} className="list-disc pl-6 space-y-0.5">{items.map((t, j) => <li key={j}>{inline(t)}</li>)}</ul>);
+      out.push(<ul key={key++} className="list-disc pl-4 md:pl-6 space-y-0.5">{items.map((t, j) => <li key={j}>{inline(t)}</li>)}</ul>);
       continue;
     }
     if (!ln.trim()) { i++; continue; }
     out.push(<p key={key++} className="my-1.5">{inline(ln)}</p>);
     i++;
   }
-  return <div className="text-[14px] text-zinc-300 leading-relaxed" data-testid="md-preview">{out}</div>;
+  return <div className="text-[15px] text-zinc-300 leading-relaxed" data-testid="md-preview">{out}</div>;
 }
 
 function inline(s: string): ReactNode[] {
   const parts = s.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
   return parts.map((p, i) => {
-    if (p.startsWith('`') && p.endsWith('`') && p.length > 1) return <code key={i} className="font-mono text-[12px] bg-zinc-800 rounded px-1">{p.slice(1, -1)}</code>;
+    if (p.startsWith('`') && p.endsWith('`') && p.length > 1) return <code key={i} className="font-mono text-[13px] bg-zinc-800 rounded px-1">{p.slice(1, -1)}</code>;
     if (p.startsWith('**') && p.endsWith('**')) return <strong key={i} className="text-zinc-100">{p.slice(2, -2)}</strong>;
     return <span key={i}>{p}</span>;
   });
@@ -169,10 +169,10 @@ export function useApply(target: Target, runningTerminals: number) {
 
 export function SectionHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 flex-wrap">
+    <div className="flex items-center gap-x-3 gap-y-2 flex-wrap min-h-8">
       <div className="flex-1 min-w-0">
-        <h2 className="text-[19px] font-semibold text-zinc-100">{title}</h2>
-        {sub && <p className="text-[13px] text-zinc-400 mt-0.5">{sub}</p>}
+        <h2 className="text-[22px] leading-6 font-semibold text-zinc-100 [overflow-wrap:anywhere]">{title}</h2>
+        {sub && <p className="text-[14px] text-zinc-400 mt-1 [overflow-wrap:anywhere]">{sub}</p>}
       </div>
       {children}
     </div>
@@ -180,14 +180,8 @@ export function SectionHeader({ title, sub, children }: { title: string; sub?: s
 }
 
 export function Btn({ children, onClick, kind = 'default', disabled, label, testId }: { children: ReactNode; onClick?: () => void; kind?: 'default' | 'primary' | 'danger' | 'ghost'; disabled?: boolean; label?: string; testId?: string }) {
-  const cls = {
-    default: 'border border-zinc-700 text-zinc-200 hover:bg-zinc-800',
-    primary: 'bg-blue-600 hover:bg-blue-500 text-white',
-    danger: 'border border-red-900 text-red-300 hover:bg-red-950',
-    ghost: 'text-zinc-300 hover:bg-zinc-800',
-  }[kind];
   return (
-    <button aria-label={label} data-testid={testId} onClick={onClick} disabled={disabled} className={`px-3 py-1.5 rounded-lg text-[13px] disabled:opacity-40 ${cls}`}>
+    <button aria-label={label} data-testid={testId} onClick={onClick} disabled={disabled} className={`btn btn-${kind}`}>
       {children}
     </button>
   );

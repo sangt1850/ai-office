@@ -51,23 +51,23 @@ export function HarnessView({ project }: { project: Project }) {
   };
 
   return (
-    <div className="flex h-full min-h-0">
-      <nav aria-label="하네스 메뉴" className="w-[200px] shrink-0 border-r border-zinc-800 bg-zinc-950/60 p-2.5 flex flex-col gap-0.5 overflow-y-auto">
+    <div className="flex flex-col lg:flex-row h-full min-h-0">
+      <nav aria-label="하네스 메뉴" className="w-full lg:w-[200px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-950/60 p-2 flex lg:flex-col gap-0.5 overflow-x-auto no-scrollbar lg:overflow-x-hidden lg:overflow-y-auto">
         {HARNESS_MENU.map((m) => {
           const n = warnCount(m.id);
           return (
             <button key={m.id} onClick={() => openHarness(m.id)} aria-current={section === m.id ? 'page' : undefined}
               data-testid={`harness-nav-${m.id}`}
-              className={`flex items-center px-3 py-2 rounded-md text-left text-[14px] ${section === m.id ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-300 hover:bg-zinc-900'}`}>
+              className={`shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-2 min-h-9 rounded-md text-left text-[15px] ${section === m.id ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-300 hover:bg-zinc-900'}`}>
               <span className="flex-1">{m.label}</span>
-              {n > 0 && <span className="text-[11px] text-amber-300">⚠ {n}</span>}
+              {n > 0 && <span className="text-[12px] text-amber-300">⚠ {n}</span>}
             </button>
           );
         })}
       </nav>
       <div className="flex-1 min-w-0 min-h-0 overflow-hidden">
-        {error && <div role="alert" className="m-4 px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
-        {!files && !error && <div className="p-6 text-[13px] text-zinc-500">불러오는 중…</div>}
+        {error && <div role="alert" className="mx-4 md:mx-6 my-5 px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
+        {!files && !error && <div className="px-4 md:px-6 py-5 text-[14px] text-zinc-400">불러오는 중…</div>}
         {files && (
           <>
             {section === 'overview' && <Overview project={project} files={files} />}

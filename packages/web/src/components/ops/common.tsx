@@ -12,13 +12,13 @@ export function Sparkline({ values, max = 100, width = 160, height = 36, stroke 
 }) {
   const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] !== null);
   if (pts.length < 2) {
-    return <svg width={width} height={height} role="img" aria-label={`${label}: 기록 수집 중`} />;
+    return <svg width="100%" height={height} style={{ maxWidth: width }} role="img" aria-label={`${label}: 기록 수집 중`} />;
   }
   const n = values.length - 1;
   const top = Math.max(max, ...pts.map((p) => p[1]));
   const d = pts.map(([i, v], k) => `${k === 0 ? 'M' : 'L'}${((i / n) * width).toFixed(1)},${(height - 2 - (v / top) * (height - 4)).toFixed(1)}`).join(' ');
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} className="overflow-visible">
+    <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" style={{ maxWidth: width }} role="img" aria-label={label} className="overflow-visible block">
       <path d={d} fill="none" strokeWidth={1.5} className={stroke} vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -43,10 +43,10 @@ export function StatCard({ title, value, sub, children, testId, tone }: {
   tone?: string;
 }) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 space-y-2 min-w-0" data-testid={testId}>
-      <div className="text-[12px] text-zinc-500">{title}</div>
-      <div className={`text-[22px] leading-7 font-semibold tabular-nums ${tone ?? 'text-zinc-100'}`}>{value}</div>
-      {sub && <div className="text-[12px] text-zinc-500 truncate">{sub}</div>}
+    <div className="card p-4 space-y-2 min-w-0" data-testid={testId}>
+      <div className="text-[13px] font-medium text-zinc-400">{title}</div>
+      <div className={`text-[28px] leading-7 font-semibold tabular-nums ${tone ?? 'text-zinc-100'}`}>{value}</div>
+      {sub && <div className="text-[13px] text-zinc-400 truncate">{sub}</div>}
       {children}
     </div>
   );
@@ -54,10 +54,10 @@ export function StatCard({ title, value, sub, children, testId, tone }: {
 
 export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="shrink-0 flex items-end gap-4 px-6 pt-6 pb-4 border-b border-zinc-800">
+    <div className="shrink-0 flex items-center gap-x-4 gap-y-2 flex-wrap px-4 md:px-6 py-5 border-b border-zinc-800">
       <div className="flex-1 min-w-0">
-        <h1 className="text-[18px] font-semibold text-zinc-100">{title}</h1>
-        {sub && <div className="text-[13px] text-zinc-500 mt-0.5">{sub}</div>}
+        <h1 className="text-[22px] leading-6 font-semibold text-zinc-100">{title}</h1>
+        {sub && <div className="text-[14px] text-zinc-400 mt-1">{sub}</div>}
       </div>
       {actions}
     </div>
@@ -65,7 +65,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-[13px] text-zinc-500 py-6 text-center">{children}</p>;
+  return <p className="text-[14px] text-zinc-400 py-10 text-center">{children}</p>;
 }
 
 /** Small confirmation modal. */
@@ -80,12 +80,12 @@ export function ConfirmDialog({ title, children, confirmLabel, danger, busy, onC
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onCancel}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-[460px] max-w-[calc(100vw-32px)] rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-[16px] font-semibold text-zinc-100">{title}</h2>
-        <div className="text-[13px] text-zinc-300 space-y-2">{children}</div>
-        <div className="flex justify-end gap-2">
-          <button onClick={onCancel} className="px-3 py-1.5 rounded-lg text-[13px] border border-zinc-700 text-zinc-300 hover:bg-zinc-800">취소</button>
-          <button onClick={onConfirm} disabled={busy} className={`px-3 py-1.5 rounded-lg text-[13px] text-white disabled:opacity-50 ${danger ? 'bg-red-600 hover:bg-red-500' : 'bg-violet-600 hover:bg-violet-500'}`}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="w-[460px] max-w-[calc(100vw-32px)] rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl p-4 md:p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-[17px] font-semibold text-zinc-100">{title}</h2>
+        <div className="text-[14px] leading-relaxed text-zinc-300 space-y-2">{children}</div>
+        <div className="flex justify-end gap-2 pt-2">
+          <button onClick={onCancel} className="btn btn-default">취소</button>
+          <button onClick={onConfirm} disabled={busy} className={`btn ${danger ? 'btn-danger-solid' : 'btn-accent'}`}>
             {busy ? '처리 중…' : confirmLabel}
           </button>
         </div>

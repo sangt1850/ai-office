@@ -44,24 +44,24 @@ export function Overview({ project, files }: { project: Project; files: FileList
   const sectionOf = (kind: string): HarnessSection => (kind === 'memory' ? 'memory' : kind === 'skill' || kind === 'command' ? 'skills' : 'settings');
 
   const card = (section: HarnessSection, title: string, big: string, sub: string, warn = false, testId?: string) => (
-    <button data-testid={testId} onClick={() => openHarness(section)} className={`text-left bg-zinc-900 border rounded-xl p-4 hover:bg-zinc-800/70 ${warn ? 'border-amber-800' : 'border-zinc-800'}`}>
-      <div className="text-[12px] text-zinc-400">{title}</div>
-      <div className="text-[20px] font-bold text-zinc-100 mt-0.5">{big}</div>
-      <div className={`text-[12px] mt-0.5 ${warn ? 'text-amber-300' : 'text-zinc-500'}`}>{sub}</div>
+    <button data-testid={testId} onClick={() => openHarness(section)} className={`text-left bg-zinc-900 border rounded-lg p-4 space-y-1 hover:bg-zinc-800/70 ${warn ? 'border-amber-800' : 'border-zinc-800'}`}>
+      <div className="text-[13px] text-zinc-400">{title}</div>
+      <div className="text-[28px] leading-7 font-semibold text-zinc-100">{big}</div>
+      <div className={`text-[13px] ${warn ? 'text-amber-300' : 'text-zinc-400'}`}>{sub}</div>
     </button>
   );
 
   return (
-    <div className="h-full overflow-y-auto p-6 space-y-6">
+    <div className="h-full overflow-y-auto px-4 md:px-6 py-5 space-y-6">
       <SectionHeader title="하네스 개요" sub="이 프로젝트에서 Claude Code가 읽는 지시문, 스킬, 설정을 모아 보여줍니다.">
-        <span className="text-[12px] text-zinc-400">기본 쓰기 위치</span>
-        <div role="group" aria-label="쓰기 모드" className="flex border border-zinc-700 rounded-lg overflow-hidden">
-          <button aria-pressed={mode === 'personal'} onClick={() => void changeMode('personal')} className={`px-3 py-1.5 text-[13px] ${mode === 'personal' ? 'bg-violet-950 text-violet-200' : 'text-zinc-400 hover:bg-zinc-800'}`}>개인</button>
-          <button aria-pressed={mode === 'team'} onClick={() => void changeMode('team')} className={`px-3 py-1.5 text-[13px] ${mode === 'team' ? 'bg-blue-950 text-blue-200' : 'text-zinc-400 hover:bg-zinc-800'}`}>팀</button>
+        <span className="text-[13px] text-zinc-400">기본 쓰기 위치</span>
+        <div role="group" aria-label="쓰기 모드" className="segmented">
+          <button aria-pressed={mode === 'personal'} onClick={() => void changeMode('personal')} className={`${mode === 'personal' ? 'bg-violet-950 text-violet-200' : 'text-zinc-400 hover:bg-zinc-800'}`}>개인</button>
+          <button aria-pressed={mode === 'team'} onClick={() => void changeMode('team')} className={`${mode === 'team' ? 'bg-blue-950 text-blue-200' : 'text-zinc-400 hover:bg-zinc-800'}`}>팀</button>
         </div>
-        <button onClick={() => openHarness('bootstrap')} className="px-3 py-1.5 rounded-lg border border-zinc-700 text-[13px] text-zinc-200 hover:bg-zinc-800">Bootstrap</button>
+        <button onClick={() => openHarness('bootstrap')} className="btn btn-default">Bootstrap</button>
       </SectionHeader>
-      {modeError && <p role="alert" className="text-[12px] text-red-300">{modeError}</p>}
+      {modeError && <p role="alert" className="text-[13px] text-red-300">{modeError}</p>}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
         {card('memory', 'CLAUDE.md', memory.length ? `${memLines}줄` : '없음', memory.length ? `약 ${memTokens.toLocaleString()}토큰${p.filter((f) => f.kind === 'memory').some((f) => f.issues.length) ? ' · 경고 있음' : ''}` : '만들기', p.filter((f) => f.kind === 'memory').some((f) => f.issues.length), 'card-memory')}
@@ -70,29 +70,29 @@ export function Overview({ project, files }: { project: Project; files: FileList
         {card('settings', '설정 파일', `${settings.length}`, `${settings.map((s) => s.rel.replace('.claude/', '')).join(', ') || '없음'}${usage ? ` · 이번 주 거부 ${usage.denials7d}회` : ''}`, settings.some((s) => s.issues.length), 'card-settings')}
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-4">
-        <section aria-labelledby="ov-issues" className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2">
-          <h3 id="ov-issues" className="text-[15px] font-semibold text-zinc-100">확인할 것</h3>
-          {issues.length === 0 && <p className="text-[13px] text-zinc-500">경고가 없습니다.</p>}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-3">
+        <section aria-labelledby="ov-issues" className="card p-4 space-y-3">
+          <h3 id="ov-issues" className="card-title">확인할 것</h3>
+          {issues.length === 0 && <p className="text-[14px] text-zinc-400">경고가 없습니다.</p>}
           {issues.slice(0, 8).map((i, idx) => (
             <button key={idx} onClick={() => openHarness(sectionOf(i.file.kind), i.file.key)} data-testid="overview-issue"
-              className={`block w-full text-left px-3 py-2 rounded-lg text-[13px] ${i.level === 'error' ? 'bg-red-950/60 text-red-200' : 'bg-amber-950/40 text-amber-100'}`}>
-              <span className="font-mono text-[12px] opacity-80">{i.file.rel}{i.line ? `:${i.line}` : ''}</span> · {i.message}
+              className={`block w-full text-left px-3 py-2 rounded-md text-[14px] ${i.level === 'error' ? 'bg-red-950/60 text-red-200' : 'bg-amber-950/40 text-amber-100'}`}>
+              <span className="font-mono text-[13px] opacity-80">{i.file.rel}{i.line ? `:${i.line}` : ''}</span> · {i.message}
             </button>
           ))}
         </section>
-        <section aria-labelledby="ov-recent" className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2">
+        <section aria-labelledby="ov-recent" className="card p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 id="ov-recent" className="text-[15px] font-semibold text-zinc-100">최근 변경</h3>
-            <button onClick={() => openHarness('history')} className="text-[13px] text-blue-300 hover:text-blue-200">전체</button>
+            <h3 id="ov-recent" className="card-title">최근 변경</h3>
+            <button onClick={() => openHarness('history')} className="text-[14px] text-blue-300 hover:text-blue-200">전체</button>
           </div>
-          {changes.length === 0 && <p className="text-[13px] text-zinc-500">아직 앱에서 바꾼 내용이 없습니다.</p>}
+          {changes.length === 0 && <p className="text-[14px] text-zinc-400">아직 앱에서 바꾼 내용이 없습니다.</p>}
           {changes.map((c) => (
-            <div key={c.id} className="flex items-center gap-2.5 text-[13px]">
-              <span className="text-zinc-500 w-16 shrink-0">{relativeTime(sqliteTime(c.at))}</span>
+            <div key={c.id} className="flex items-center gap-2 text-[14px]">
+              <span className="text-zinc-400 w-16 shrink-0">{relativeTime(sqliteTime(c.at))}</span>
               <span className="flex-1 min-w-0 truncate text-zinc-200">{c.reason}</span>
-              <span className="font-mono text-[11px] text-zinc-500 truncate max-w-[40%]">{c.key.replace(/^[a-z]+:/, '')}</span>
-              <span className="text-[11px] text-zinc-400 shrink-0">{SOURCE_LABEL[c.source] ?? c.source}</span>
+              <span className="font-mono text-[12px] text-zinc-400 truncate max-w-[40%]">{c.key.replace(/^[a-z]+:/, '')}</span>
+              <span className="text-[12px] text-zinc-400 shrink-0">{SOURCE_LABEL[c.source] ?? c.source}</span>
             </div>
           ))}
         </section>

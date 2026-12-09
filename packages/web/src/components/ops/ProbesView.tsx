@@ -23,7 +23,7 @@ const STATE: Record<ProbeState, { label: string; dot: string; text: string }> = 
   slow: { label: '느림', dot: 'bg-amber-400', text: 'text-amber-300' },
   down: { label: '다운', dot: 'bg-red-400', text: 'text-red-300' },
   unknown: { label: '확인 전', dot: 'bg-zinc-500', text: 'text-zinc-400' },
-  paused: { label: '일시정지', dot: 'bg-zinc-700', text: 'text-zinc-500' },
+  paused: { label: '일시정지', dot: 'bg-zinc-700', text: 'text-zinc-400' },
 };
 
 export function ProbesView() {
@@ -71,15 +71,15 @@ export function ProbesView() {
   return (
     <div className="flex-1 h-full flex flex-col bg-zinc-900 overflow-hidden" data-testid="probes-view">
       <PageHeader title="헬스체크" sub="서버가 살아 있는지 주기적으로 HTTP로 확인합니다. 두 번 연속 실패하면 다운으로 보고 알립니다."
-        actions={<button onClick={() => setEditing({})} className="px-3 py-1.5 rounded-lg text-[13px] bg-violet-600 hover:bg-violet-500 text-white">+ 헬스체크</button>} />
-      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-        {error && <p role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</p>}
+        actions={<button onClick={() => setEditing({})} className="btn btn-accent">+ 헬스체크</button>} />
+      <div className="flex-1 overflow-y-auto px-4 md:px-6 py-5 space-y-4">
+        {error && <p role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</p>}
         {suggestions.length > 0 && !editing && (
-          <div className="flex flex-wrap items-center gap-1.5" data-testid="probe-suggestions">
-            <span className="text-[12px] text-zinc-500">실행 프로필에서 추천:</span>
+          <div className="flex flex-wrap items-center gap-2" data-testid="probe-suggestions">
+            <span className="text-[13px] text-zinc-400">실행 프로필에서 추천:</span>
             {suggestions.map((s) => (
               <button key={s.url} onClick={() => setEditing({ projectId: s.projectId, name: s.name, url: s.url, keyword: s.keyword })}
-                className="px-2 py-0.5 rounded-md border border-zinc-700 text-[12px] text-zinc-300 hover:bg-zinc-800">
+                className="btn btn-sm font-normal border border-zinc-700 text-zinc-300 hover:bg-zinc-800">
                 {s.name} · {s.url}
               </button>
             ))}
@@ -91,24 +91,24 @@ export function ProbesView() {
             {probes.map((p) => {
               const st = STATE[p.state];
               return (
-                <li key={p.id} className="rounded-xl border border-zinc-800 px-4 py-2.5 flex items-center gap-4" data-testid="probe-row">
+                <li key={p.id} className="rounded-lg border border-zinc-800 px-4 py-3 flex flex-wrap md:flex-nowrap items-center gap-x-4 gap-y-2" data-testid="probe-row">
                   <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${st.dot}`} aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-[14px] text-zinc-100">{p.name}</span>
-                      {p.projectId && <span className="text-[12px] text-zinc-500">{names[p.projectId] ?? ''}</span>}
-                      <span className={`text-[12px] ${st.text}`} data-testid="probe-state">{st.label}</span>
-                      {p.last && <span className="text-[12px] text-zinc-500 tabular-nums">{p.last.ms}ms{p.last.status ? ` · ${p.last.status}` : ''}</span>}
+                  <div className="min-w-0 flex-1 basis-[calc(100%-26px)] md:basis-0 space-y-0.5">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-[15px] text-zinc-100">{p.name}</span>
+                      {p.projectId && <span className="text-[13px] text-zinc-400">{names[p.projectId] ?? ''}</span>}
+                      <span className={`text-[13px] ${st.text}`} data-testid="probe-state">{st.label}</span>
+                      {p.last && <span className="text-[13px] text-zinc-400 tabular-nums">{p.last.ms}ms{p.last.status ? ` · ${p.last.status}` : ''}</span>}
                     </div>
-                    <div className="font-mono text-[12px] text-zinc-500 truncate">{p.url}</div>
-                    {p.last?.error && <div className="text-[12px] text-red-300 truncate" data-testid="probe-error">{p.last.error}</div>}
+                    <div className="font-mono text-[13px] text-zinc-400 truncate">{p.url}</div>
+                    {p.last?.error && <div className="text-[13px] text-red-300 truncate" data-testid="probe-error">{p.last.error}</div>}
                   </div>
                   <Sparkline label={`${p.name} 응답 시간`} values={p.recent.map((r) => (r.ok ? r.ms : null))} max={Math.max(p.slowMs, 100)} width={120} height={28} stroke="stroke-emerald-400" />
                   <div className="text-right w-24">
-                    <div className="text-[13px] tabular-nums text-zinc-200">{p.uptime24h === null ? '—' : `${p.uptime24h}%`}</div>
-                    <div className="text-[11px] text-zinc-500">24시간 가용률</div>
+                    <div className="text-[14px] tabular-nums text-zinc-200">{p.uptime24h === null ? '—' : `${p.uptime24h}%`}</div>
+                    <div className="text-[12px] text-zinc-400">24시간 가용률</div>
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     <SmallBtn onClick={() => void check(p)} disabled={checking === p.id}>{checking === p.id ? '확인 중…' : '지금 확인'}</SmallBtn>
                     <SmallBtn onClick={() => void toggle(p)}>{p.enabled ? '일시정지' : '다시 켜기'}</SmallBtn>
                     <SmallBtn onClick={() => setEditing(p)}>편집</SmallBtn>
@@ -130,7 +130,7 @@ export function ProbesView() {
 }
 
 function SmallBtn({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
-  return <button onClick={onClick} disabled={disabled} className="px-2.5 py-1 rounded-md text-[12px] border border-zinc-700 text-zinc-300 hover:bg-zinc-800 disabled:opacity-50">{children}</button>;
+  return <button onClick={onClick} disabled={disabled} className="btn btn-sm border border-zinc-700 text-zinc-300 enabled:hover:bg-zinc-800">{children}</button>;
 }
 
 function toInput(p: Partial<ProbeView>) {
@@ -147,7 +147,7 @@ function ProbeForm({ projects, initial, onDone, onCancel }: { projects: Project[
   });
   const [error, setError] = useState<string | null>(null);
   const isEdit = typeof initial.id === 'string';
-  const input = 'w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-700 text-[13px] text-zinc-100';
+  const input = 'field w-full mt-1.5';
 
   async function save() {
     setError(null);
@@ -162,40 +162,40 @@ function ProbeForm({ projects, initial, onDone, onCancel }: { projects: Project[
   }
 
   return (
-    <div className="rounded-xl border border-violet-900/60 bg-zinc-950/40 p-4 space-y-3" data-testid="probe-form">
-      <h3 className="text-[14px] font-semibold text-zinc-200">{isEdit ? '헬스체크 편집' : '헬스체크 추가'}</h3>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block text-[12px] text-zinc-400">프로젝트
+    <div className="rounded-lg border border-violet-900/60 bg-zinc-950/40 p-4 space-y-4" data-testid="probe-form">
+      <h3 className="text-[15px] font-semibold text-zinc-200">{isEdit ? '헬스체크 편집' : '헬스체크 추가'}</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <label className="block text-[13px] font-medium text-zinc-400">프로젝트
           <select aria-label="프로젝트" className={input} value={f.projectId ?? ''} onChange={(e) => setF({ ...f, projectId: e.target.value || null })}>
             <option value="">(없음)</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label className="block text-[12px] text-zinc-400">이름
+        <label className="block text-[13px] font-medium text-zinc-400">이름
           <input aria-label="이름" className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </label>
       </div>
-      <label className="block text-[12px] text-zinc-400">URL (http/https)
+      <label className="block text-[13px] font-medium text-zinc-400">URL (http/https)
         <input aria-label="URL" className={`${input} font-mono`} value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="http://127.0.0.1:6301/actuator/health" />
       </label>
-      <div className="grid grid-cols-5 gap-3">
-        <label className="block text-[12px] text-zinc-400">기대 코드
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <label className="block text-[13px] font-medium text-zinc-400">기대 코드
           <input aria-label="기대 코드" className={input} value={f.expectStatus} onChange={(e) => setF({ ...f, expectStatus: e.target.value.replace(/\D/g, '') })} placeholder="2xx·3xx" />
         </label>
-        <label className="block text-[12px] text-zinc-400 col-span-2">응답에 포함될 글자
+        <label className="block text-[13px] font-medium text-zinc-400 col-span-2">응답에 포함될 글자
           <input aria-label="키워드" className={input} value={f.keyword} onChange={(e) => setF({ ...f, keyword: e.target.value })} placeholder={'"UP"'} />
         </label>
-        <label className="block text-[12px] text-zinc-400">주기(초)
+        <label className="block text-[13px] font-medium text-zinc-400">주기(초)
           <input aria-label="주기" className={input} value={f.intervalSec} onChange={(e) => setF({ ...f, intervalSec: e.target.value.replace(/\D/g, '') })} />
         </label>
-        <label className="block text-[12px] text-zinc-400">느림 기준(ms)
+        <label className="block text-[13px] font-medium text-zinc-400">느림 기준(ms)
           <input aria-label="느림 기준" className={input} value={f.slowMs} onChange={(e) => setF({ ...f, slowMs: e.target.value.replace(/\D/g, '') })} />
         </label>
       </div>
-      {error && <p role="alert" className="text-[13px] text-red-300">{error}</p>}
+      {error && <p role="alert" className="text-[14px] text-red-300">{error}</p>}
       <div className="flex justify-end gap-2">
-        <button onClick={onCancel} className="px-3 py-1.5 rounded-lg text-[13px] border border-zinc-700 text-zinc-300 hover:bg-zinc-800">취소</button>
-        <button onClick={() => void save()} disabled={!f.name.trim() || !f.url.trim()} className="px-3 py-1.5 rounded-lg text-[13px] bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-50">저장</button>
+        <button onClick={onCancel} className="btn border border-zinc-700 text-zinc-300 hover:bg-zinc-800">취소</button>
+        <button onClick={() => void save()} disabled={!f.name.trim() || !f.url.trim()} className="btn btn-accent">저장</button>
       </div>
     </div>
   );

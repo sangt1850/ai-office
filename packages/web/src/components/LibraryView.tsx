@@ -55,34 +55,34 @@ export function LibraryView() {
   }
 
   return (
-    <div className="h-full overflow-y-auto p-6 space-y-4">
-      <div className="flex items-center gap-3 flex-wrap">
+    <div className="h-full overflow-y-auto px-4 md:px-6 py-5 space-y-4">
+      <div className="flex items-center gap-x-3 gap-y-2 flex-wrap min-h-8">
         <div className="flex-1 min-w-0">
-          <h2 className="text-[19px] font-semibold text-zinc-100">내 라이브러리</h2>
-          <p className="text-[13px] text-zinc-400">잘 만든 스킬·규칙을 저장해 두고 다른 프로젝트에 복사합니다. 스킬은 편집 화면의 "라이브러리에 저장"으로 넣습니다.</p>
+          <h2 className="text-[22px] leading-6 font-semibold text-zinc-100">내 라이브러리</h2>
+          <p className="text-[14px] text-zinc-400 mt-1">잘 만든 스킬·규칙을 저장해 두고 다른 프로젝트에 복사합니다. 스킬은 편집 화면의 "라이브러리에 저장"으로 넣습니다.</p>
         </div>
-        <label className="flex items-center gap-2 text-[13px] text-zinc-400">복사할 프로젝트
-          <select aria-label="복사할 프로젝트" value={target} onChange={(e) => setTarget(e.target.value)} className="bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-[13px] text-zinc-100">
+        <label className="flex items-center gap-2 text-[14px] text-zinc-400 min-w-0">복사할 프로젝트
+          <select aria-label="복사할 프로젝트" value={target} onChange={(e) => setTarget(e.target.value)} className="field min-w-0 max-w-full">
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
       </div>
-      {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
-      {done && <div role="status" className="px-3 py-2 rounded-lg bg-emerald-950 border border-emerald-800 text-[13px] text-emerald-100">{done}</div>}
-      <div className="flex gap-2 flex-wrap items-center bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5">
-        <span className="text-[13px] text-zinc-300">규칙 저장</span>
-        <input aria-label="규칙 이름" value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="commit-en" className="w-40 bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 font-mono text-[13px] text-zinc-100" />
-        <input aria-label="규칙 문장" value={ruleText} onChange={(e) => setRuleText(e.target.value)} placeholder="커밋 메시지는 영어로 쓴다" className="flex-1 min-w-[200px] bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 text-[13px] text-zinc-100" />
+      {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
+      {done && <div role="status" className="px-3 py-2 rounded-lg bg-emerald-950 border border-emerald-800 text-[14px] text-emerald-100">{done}</div>}
+      <div className="card flex gap-2 flex-wrap items-center px-4 py-3">
+        <span className="text-[14px] text-zinc-300">규칙 저장</span>
+        <input aria-label="규칙 이름" value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="commit-en" className="field w-full md:w-40 font-mono" />
+        <input aria-label="규칙 문장" value={ruleText} onChange={(e) => setRuleText(e.target.value)} placeholder="커밋 메시지는 영어로 쓴다" className="field flex-1 min-w-[200px] max-w-full" />
         <Btn onClick={() => void addRule()} disabled={!ruleName.trim() || !ruleText.trim()}>저장</Btn>
       </div>
       <ul className="space-y-2">
-        {items?.length === 0 && <li className="text-[13px] text-zinc-500">라이브러리가 비어 있습니다.</li>}
+        {items?.length === 0 && <li className="text-[14px] text-zinc-400">라이브러리가 비어 있습니다.</li>}
         {items?.map((i) => (
-          <li key={`${i.kind}:${i.name}`} className="flex items-center gap-3 bg-zinc-900 border border-zinc-800 rounded-lg px-3.5 py-2.5" data-testid="library-item">
-            <span className="text-[12px] text-zinc-400 w-14 shrink-0">{KIND[i.kind]}</span>
-            <span className="font-mono text-[13px] text-zinc-100 shrink-0">{i.name}</span>
-            <span className="flex-1 min-w-0 text-[12px] text-zinc-500 truncate">{i.kind === 'rule' ? i.text.trim() : i.text.split('\n').find((l) => l.startsWith('description:'))?.replace('description:', '').trim()}</span>
-            <span className="text-[11px] text-zinc-500 shrink-0">{relativeTime(i.savedAt)}</span>
+          <li key={`${i.kind}:${i.name}`} className="card flex flex-wrap lg:flex-nowrap items-center gap-x-3 gap-y-2 px-4 py-3" data-testid="library-item">
+            <span className="text-[13px] text-zinc-400 w-14 shrink-0">{KIND[i.kind]}</span>
+            <span className="font-mono text-[14px] text-zinc-100 shrink-0 max-w-full break-all">{i.name}</span>
+            <span className="flex-1 min-w-[160px] lg:min-w-0 text-[13px] text-zinc-400 truncate">{i.kind === 'rule' ? i.text.trim() : i.text.split('\n').find((l) => l.startsWith('description:'))?.replace('description:', '').trim()}</span>
+            <span className="text-[12px] text-zinc-400 shrink-0">{relativeTime(i.savedAt)}</span>
             <Btn onClick={() => void copy(i)} disabled={!target}>복사</Btn>
             <Btn kind="ghost" label={`${i.name} 라이브러리에서 삭제`} onClick={() => void remove(i)}>삭제</Btn>
           </li>

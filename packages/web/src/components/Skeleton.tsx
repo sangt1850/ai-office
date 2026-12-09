@@ -23,9 +23,9 @@ export function SkeletonRegion({ label = '불러오는 중', className = '', chi
 /** Stat card shaped like ops/common StatCard. */
 export function SkeletonCard() {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 space-y-2">
+    <div className="card p-4 space-y-2">
       <Skeleton className="h-3 w-20" />
-      <Skeleton className="h-6 w-16" />
+      <Skeleton className="h-7 w-16" />
       <Skeleton className="h-3 w-32" />
       <Skeleton className="h-9 w-full" />
     </div>
@@ -57,13 +57,13 @@ export function SkeletonList({ rows = 3 }: { rows?: number }) {
   return (
     <div className="space-y-2">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="rounded-xl border border-zinc-800 px-4 py-3 flex items-center gap-3">
+        <div key={i} className="rounded-lg border border-zinc-800 px-4 py-3 flex items-center gap-3">
           <Skeleton className="h-2 w-2 rounded-full" />
           <div className="flex-1 space-y-1.5">
             <Skeleton className="h-3.5 w-40" />
             <Skeleton className="h-2.5 w-2/3" />
           </div>
-          <Skeleton className="h-7 w-14" />
+          <Skeleton className="h-8 w-14" />
         </div>
       ))}
     </div>

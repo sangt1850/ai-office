@@ -170,7 +170,7 @@ export function TerminalPanel({ projectId }: Props) {
   return (
     <div className="flex flex-col h-full bg-[var(--term-bg)]">
       <div className="flex items-center h-10 shrink-0 bg-zinc-800 border-b border-zinc-700 overflow-x-auto" role="tablist" aria-label="터미널">
-        <div className="flex items-center min-w-0">
+        <div className="flex items-center min-w-0 overflow-x-auto no-scrollbar">
           {tabs.map((tab) => {
             const isActive = tab.ptyId === activeId;
             const isRenaming = renaming === tab.ptyId;
@@ -201,18 +201,18 @@ export function TerminalPanel({ projectId }: Props) {
                       onChange={(e) => setRenameValue(e.target.value)}
                       onBlur={() => commitRename(tab.ptyId)}
                       onKeyDown={(e) => { if (e.key === 'Escape') setRenaming(null); }}
-                      className="w-28 px-1.5 py-0.5 rounded text-[13px] bg-zinc-900 border border-zinc-500 text-zinc-100 outline-none font-medium"
+                      className="w-28 h-6 px-1.5 rounded text-[14px] bg-zinc-900 border border-zinc-500 text-zinc-100 outline-none font-medium"
                     />
                   </form>
                 ) : (
-                  <span className="text-[13px] font-medium whitespace-nowrap" onDoubleClick={(e) => { e.stopPropagation(); startRename(tab); }} title="더블클릭해서 이름 바꾸기">
+                  <span className="text-[14px] font-medium whitespace-nowrap" onDoubleClick={(e) => { e.stopPropagation(); startRename(tab); }} title="더블클릭해서 이름 바꾸기">
                     {tab.label}
                   </span>
                 )}
                 <button
                   aria-label={`${tab.label} 닫기`}
                   onClick={(e) => { e.stopPropagation(); closeTab(tab.ptyId); }}
-                  className="w-5 h-5 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-zinc-600 text-zinc-500 hover:text-zinc-100 transition-all text-[14px] leading-none"
+                  className="w-5 h-5 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-zinc-600 text-zinc-400 hover:text-zinc-100 transition-all text-[15px] leading-none"
                 >
                   ×
                 </button>
@@ -229,43 +229,44 @@ export function TerminalPanel({ projectId }: Props) {
             className="flex items-center justify-center w-10 h-10 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700 transition-colors shrink-0 disabled:opacity-40"
             title="새 터미널"
           >
-            <span className="text-[18px] leading-none font-light">+</span>
+            <span className="text-[22px] leading-none font-light">+</span>
           </button>
         ) : (
           <AccountPickerButton accounts={accounts} disabled={creating} onCreate={(id) => void createTab({ accountId: id })} />
         )}
 
-        <div className="ml-auto flex items-center gap-3 pr-4 shrink-0">
-          <button onClick={() => setShowResume(true)} className="text-[12px] text-zinc-400 hover:text-zinc-100 whitespace-nowrap">
-            이전 세션 재개
+        <div className="ml-auto flex items-center gap-2 pr-2 md:pr-4 shrink-0">
+          <button onClick={() => setShowResume(true)} className="btn btn-sm text-zinc-400 hover:text-zinc-100">
+            <span aria-hidden="true" className="md:hidden text-[16px] leading-none">↺</span>
+            <span className="sr-only md:not-sr-only">이전 세션 재개</span>
           </button>
           <span className="flex items-center gap-1.5" title={wsReady ? '서버 연결됨' : '서버 연결 끊김'}>
             <span className={`w-2 h-2 rounded-full ${wsReady ? 'bg-emerald-400' : 'bg-zinc-600'}`} />
-            <span className="text-[12px] text-zinc-500 whitespace-nowrap">서버</span>
+            <span className="hidden md:inline text-[13px] text-zinc-400 whitespace-nowrap">서버</span>
           </span>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="px-4 py-2 text-[13px] bg-red-950/60 border-b border-red-900 text-red-200 flex items-center gap-3">
-          <span className="flex-1">터미널을 열 수 없습니다: {error}</span>
-          <button onClick={() => setError(null)} className="text-red-300 hover:text-white" aria-label="오류 닫기">×</button>
+        <div role="alert" className="px-4 py-2 text-[14px] bg-red-950/60 border-b border-red-900 text-red-200 flex items-center gap-3">
+          <span className="flex-1 min-w-0 break-words">터미널을 열 수 없습니다: {error}</span>
+          <button onClick={() => setError(null)} className="-mr-1.5 btn btn-sm btn-icon text-red-300 hover:text-white text-[17px]" aria-label="오류 닫기">×</button>
         </div>
       )}
 
       <div className="flex-1 overflow-hidden relative">
         {loaded && tabs.length === 0 && !creating && (
           <div className="flex flex-col items-center justify-center h-full gap-3">
-            <span className="text-[13px] text-zinc-500">열린 터미널이 없습니다</span>
+            <span className="text-[14px] text-zinc-400">열린 터미널이 없습니다</span>
             <div className="flex gap-2">
-              <button onClick={() => void createTab()} className="px-3 py-1.5 rounded-md bg-zinc-700 hover:bg-zinc-600 text-[13px] text-zinc-100">새 터미널</button>
-              <button onClick={() => setShowResume(true)} className="px-3 py-1.5 rounded-md border border-zinc-700 hover:bg-zinc-800 text-[13px] text-zinc-300">이전 세션 재개</button>
+              <button onClick={() => void createTab()} className="btn bg-zinc-700 hover:bg-zinc-600 text-zinc-100">새 터미널</button>
+              <button onClick={() => setShowResume(true)} className="btn border border-zinc-700 hover:bg-zinc-800 text-zinc-300">이전 세션 재개</button>
             </div>
           </div>
         )}
         {(!loaded || (creating && tabs.length === 0)) && (
           <div className="flex items-center justify-center h-full">
-            <span className="text-[13px] text-zinc-600">터미널 여는 중…</span>
+            <span className="text-[14px] text-zinc-500">터미널 여는 중…</span>
           </div>
         )}
         {tabs.map((tab) => (
@@ -279,24 +280,24 @@ export function TerminalPanel({ projectId }: Props) {
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
           <div role="menu" aria-label="터미널 탭 메뉴" className="fixed z-50 bg-zinc-800 border border-zinc-700 rounded-lg shadow-2xl py-1 min-w-[220px]" style={{ top: menu.y, left: menu.x }}>
-            <button role="menuitem" onClick={() => { const t = menu.tab; setMenu(null); startRename(t); }} className="w-full text-left px-3 py-2 text-[13px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100">이름 바꾸기</button>
-            <div className="px-3 pt-2 pb-1 text-[11px] text-zinc-500">다른 계정으로 이어서 하기</div>
-            {accounts.length <= 1 && <div className="px-3 py-2 text-[12px] text-zinc-500">등록된 다른 계정이 없습니다</div>}
+            <button role="menuitem" onClick={() => { const t = menu.tab; setMenu(null); startRename(t); }} className="w-full text-left px-3 py-2 text-[14px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100">이름 바꾸기</button>
+            <div className="px-3 pt-2 pb-1 text-[12px] font-medium text-zinc-400">다른 계정으로 이어서 하기</div>
+            {accounts.length <= 1 && <div className="px-3 py-2 text-[13px] text-zinc-400">등록된 다른 계정이 없습니다</div>}
             {accounts.length > 1 && accounts.map((a) => (
               <button
                 key={a.id}
                 role="menuitem"
                 onClick={() => void switchAccount(menu.tab, a)}
-                className="w-full text-left px-3 py-2 text-[13px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 flex items-center gap-2"
+                className="w-full text-left px-3 py-2 text-[14px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 flex items-center gap-2"
               >
                 <span className="flex-1 truncate">{a.name}</span>
-                <span className={`text-[10px] px-1 py-0.5 rounded shrink-0 ${a.authType === 'login' ? 'text-green-400 bg-green-900/30' : 'text-blue-400 bg-blue-900/30'}`}>
+                <span className={`badge ${a.authType === 'login' ? 'text-green-400 bg-green-900/30' : 'text-blue-400 bg-blue-900/30'}`}>
                   {a.authType === 'login' ? '로그인' : 'API'}
                 </span>
               </button>
             ))}
             <div className="my-1 border-t border-zinc-700" />
-            <button role="menuitem" onClick={() => { const t = menu.tab; setMenu(null); closeTab(t.ptyId); }} className="w-full text-left px-3 py-2 text-[13px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100">닫기</button>
+            <button role="menuitem" onClick={() => { const t = menu.tab; setMenu(null); closeTab(t.ptyId); }} className="w-full text-left px-3 py-2 text-[14px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100">닫기</button>
           </div>
         </>
       )}
@@ -347,7 +348,7 @@ function AccountPickerButton({ accounts, disabled, onCreate }: { accounts: Accou
         className="flex items-center justify-center w-10 h-10 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700 transition-colors shrink-0 disabled:opacity-40"
         title="새 터미널"
       >
-        <span className="text-[18px] leading-none font-light">+</span>
+        <span className="text-[22px] leading-none font-light">+</span>
       </button>
       {open && (
         <>
@@ -358,11 +359,11 @@ function AccountPickerButton({ accounts, disabled, onCreate }: { accounts: Accou
                 key={a.id}
                 role="menuitem"
                 onClick={() => { setOpen(false); onCreate(a.id); }}
-                className="w-full text-left px-3 py-2 text-[13px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 transition-colors flex items-center gap-2"
+                className="w-full text-left px-3 py-2 text-[14px] text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 transition-colors flex items-center gap-2"
               >
                 <span className="flex-1 truncate">{a.name}</span>
-                {a.isDefault && <span className="text-[10px] text-violet-400 bg-violet-900/30 px-1 py-0.5 rounded shrink-0">기본</span>}
-                <span className={`text-[10px] px-1 py-0.5 rounded shrink-0 ${a.authType === 'login' ? 'text-green-400 bg-green-900/30' : 'text-blue-400 bg-blue-900/30'}`}>
+                {a.isDefault && <span className="badge text-violet-400 bg-violet-900/30">기본</span>}
+                <span className={`badge ${a.authType === 'login' ? 'text-green-400 bg-green-900/30' : 'text-blue-400 bg-blue-900/30'}`}>
                   {a.authType === 'login' ? '로그인' : 'API'}
                 </span>
               </button>

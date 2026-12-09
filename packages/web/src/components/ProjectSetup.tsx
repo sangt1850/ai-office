@@ -114,45 +114,45 @@ export function ProjectSetup({ onCreated, onCancel }: Props) {
   const canSubmit = !!projectName.trim() && !!inspect?.exists && !loading;
 
   return (
-    <div className="min-h-screen overflow-y-auto bg-zinc-900 flex justify-center px-4 py-10">
-      <div className="w-full max-w-[760px] space-y-5">
+    <div className="min-h-screen overflow-y-auto bg-zinc-900 flex justify-center px-4 py-6 md:py-10">
+      <div className="w-full max-w-[760px] space-y-6">
         <div>
           <h1 className="text-[22px] font-semibold text-zinc-100">프로젝트 등록</h1>
-          <p className="text-[13px] text-zinc-400 mt-1">폴더만 고르면 됩니다. 하위 앱은 자동으로 찾고, 상태 보고 훅은 동의를 받은 뒤 개인 설정에만 설치합니다.</p>
+          <p className="text-[14px] text-zinc-400 mt-1">폴더만 고르면 됩니다. 하위 앱은 자동으로 찾고, 상태 보고 훅은 동의를 받은 뒤 개인 설정에만 설치합니다.</p>
         </div>
 
-        <section aria-labelledby="s1" className="bg-zinc-800/60 border border-zinc-700 rounded-xl p-5 space-y-3">
-          <h2 id="s1" className="text-[15px] font-semibold text-zinc-100">1. 폴더</h2>
+        <section aria-labelledby="s1" className="bg-zinc-800/60 border border-zinc-700 rounded-lg p-4 space-y-3">
+          <h2 id="s1" className="text-[17px] font-semibold text-zinc-100">1. 폴더</h2>
           <div className="flex gap-2">
             <input
               aria-label="프로젝트 경로"
               value={rootPath}
               onChange={(e) => setRootPath(e.target.value)}
               placeholder="C:/work/my-project"
-              className="flex-1 min-w-0 px-3 py-2.5 rounded-lg bg-zinc-950 border border-zinc-700 text-[13px] text-zinc-100 font-mono outline-none focus:border-zinc-500"
+              className="field flex-1 min-w-0 font-mono focus:border-zinc-500"
             />
-            <button onClick={() => setShowBrowser(true)} className="px-4 py-2 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-[13px] text-zinc-100 shrink-0">폴더 찾아보기</button>
+            <button onClick={() => setShowBrowser(true)} className="btn bg-zinc-700 hover:bg-zinc-600 text-zinc-100">폴더 찾아보기</button>
           </div>
-          {rootPath.trim() && inspect && !inspect.exists && <p role="alert" className="text-[12px] text-red-300">폴더가 없습니다</p>}
+          {rootPath.trim() && inspect && !inspect.exists && <p role="alert" className="text-[13px] text-red-300">폴더가 없습니다</p>}
           <div className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2 text-[13px] text-zinc-300">
+            <label className="flex items-center gap-2 text-[14px] text-zinc-300">
               이름
               <input
                 aria-label="프로젝트 이름"
                 value={projectName}
                 maxLength={100}
                 onChange={(e) => { setProjectName(e.target.value); setNameTouched(true); }}
-                className="w-56 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-[13px] text-zinc-100 outline-none focus:border-zinc-500"
+                className="field w-56 focus:border-zinc-500"
               />
             </label>
             {accounts.length > 1 && (
-              <label className="flex items-center gap-2 text-[13px] text-zinc-300">
+              <label className="flex items-center gap-2 text-[14px] text-zinc-300">
                 계정
                 <select
                   aria-label="계정"
                   value={selectedAccountId ?? ''}
                   onChange={(e) => setSelectedAccountId(e.target.value || null)}
-                  className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-[13px] text-zinc-100"
+                  className="field"
                 >
                   {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}{a.isDefault ? ' (기본)' : ''}</option>)}
                 </select>
@@ -162,16 +162,16 @@ export function ProjectSetup({ onCreated, onCancel }: Props) {
         </section>
 
         {inspect?.exists && (
-          <section aria-labelledby="s2" className="bg-zinc-800/60 border border-zinc-700 rounded-xl p-5 space-y-3">
-            <h2 id="s2" className="text-[15px] font-semibold text-zinc-100">2. 하위 앱과 하네스</h2>
+          <section aria-labelledby="s2" className="bg-zinc-800/60 border border-zinc-700 rounded-lg p-4 space-y-3">
+            <h2 id="s2" className="text-[17px] font-semibold text-zinc-100">2. 하위 앱과 하네스</h2>
             {candidates.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-[13px] min-w-[480px]">
-                  <thead><tr className="text-zinc-500 text-left"><th className="py-1.5 px-2 font-medium">포함</th><th className="py-1.5 px-2 font-medium">이름</th><th className="py-1.5 px-2 font-medium">경로</th><th className="py-1.5 px-2 font-medium">스택</th></tr></thead>
+                <table className="w-full text-[14px] min-w-[480px]">
+                  <thead><tr className="text-zinc-400 text-left text-[13px]"><th className="py-2 px-3 font-medium">포함</th><th className="py-2 px-3 font-medium">이름</th><th className="py-2 px-3 font-medium">경로</th><th className="py-2 px-3 font-medium">스택</th></tr></thead>
                   <tbody>
                     {candidates.map((c) => (
                       <tr key={c.path} className="border-t border-zinc-700/60">
-                        <td className="py-1.5 px-2">
+                        <td className="py-2.5 px-3">
                           <input
                             type="checkbox"
                             aria-label={`${c.name} 포함`}
@@ -179,55 +179,55 @@ export function ProjectSetup({ onCreated, onCancel }: Props) {
                             onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(c.path)) n.delete(c.path); else n.add(c.path); return n; })}
                           />
                         </td>
-                        <td className="py-1.5 px-2 text-zinc-200">{c.name}</td>
-                        <td className="py-1.5 px-2 font-mono text-zinc-500 text-[12px] break-all">{c.path}</td>
-                        <td className="py-1.5 px-2 text-zinc-300">{c.stack ?? '-'}</td>
+                        <td className="py-2.5 px-3 text-zinc-200">{c.name}</td>
+                        <td className="py-2.5 px-3 font-mono text-zinc-400 text-[13px] break-all">{c.path}</td>
+                        <td className="py-2.5 px-3 text-zinc-300">{c.stack ?? '-'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             ) : (
-              <p className="text-[13px] text-zinc-500">하위 앱을 찾지 못했습니다. 폴더 전체를 하나의 프로젝트로 다룹니다.</p>
+              <p className="text-[14px] text-zinc-400">하위 앱을 찾지 못했습니다. 폴더 전체를 하나의 프로젝트로 다룹니다.</p>
             )}
-            <p className="text-[12px] text-zinc-400">
+            <p className="text-[13px] text-zinc-400">
               하네스 상태: CLAUDE.md {inspect.hasClaudeMd ? '있음' : '없음'} · .claude/ {inspect.hasClaudeDir ? '있음' : '없음'}
               {!inspect.hasClaudeMd && !inspect.hasClaudeDir && ' → 등록 후 Bootstrap을 권장합니다.'}
             </p>
-            <fieldset className="border border-zinc-700 rounded-lg px-4 py-3 space-y-1.5">
-              <legend className="text-[12px] text-zinc-400 px-1.5">하네스 기본 쓰기 위치</legend>
-              <label className="flex items-center gap-2 text-[13px] text-zinc-200">
+            <fieldset className="border border-zinc-700 rounded-lg px-4 py-3 space-y-2">
+              <legend className="text-[13px] text-zinc-400 px-1.5">하네스 기본 쓰기 위치</legend>
+              <label className="flex items-center gap-2 text-[14px] text-zinc-200">
                 <input type="radio" name="mode" checked={mode === 'personal'} onChange={() => { setMode('personal'); setModeTouched(true); }} />
                 개인 · 커밋 안 되는 파일 (settings.local.json, CLAUDE.local.md)
-                {inspect.recommendedMode === 'personal' && <span className="text-[11px] text-emerald-300">추천</span>}
+                {inspect.recommendedMode === 'personal' && <span className="text-[12px] text-emerald-300">추천</span>}
               </label>
-              <label className="flex items-center gap-2 text-[13px] text-zinc-200">
+              <label className="flex items-center gap-2 text-[14px] text-zinc-200">
                 <input type="radio" name="mode" checked={mode === 'team'} onChange={() => { setMode('team'); setModeTouched(true); }} />
                 팀 · CLAUDE.md, .claude/ (커밋 대상)
-                {inspect.recommendedMode === 'team' && <span className="text-[11px] text-emerald-300">추천</span>}
+                {inspect.recommendedMode === 'team' && <span className="text-[12px] text-emerald-300">추천</span>}
               </label>
-              <p className="text-[12px] text-zinc-500">{inspect.reason}. 나중에 하네스 개요에서 바꿀 수 있습니다.</p>
+              <p className="text-[13px] text-zinc-400">{inspect.reason}. 나중에 하네스 개요에서 바꿀 수 있습니다.</p>
             </fieldset>
           </section>
         )}
 
         {inspect?.exists && (
-          <section aria-labelledby="s3" className="bg-zinc-800/60 border border-zinc-700 rounded-xl p-5 space-y-2">
-            <h2 id="s3" className="text-[15px] font-semibold text-zinc-100">3. 상태 보고 훅</h2>
-            <label className="flex items-start gap-2.5 text-[13px] text-zinc-200 leading-relaxed">
+          <section aria-labelledby="s3" className="bg-zinc-800/60 border border-zinc-700 rounded-lg p-4 space-y-3">
+            <h2 id="s3" className="text-[17px] font-semibold text-zinc-100">3. 상태 보고 훅</h2>
+            <label className="flex items-start gap-2.5 text-[14px] text-zinc-200 leading-relaxed">
               <input type="checkbox" className="mt-1" checked={statusHook} onChange={(e) => setStatusHook(e.target.checked)} aria-label="상태 보고 훅 설치" />
               <span>작업중 · 권한대기 · 완료 상태를 앱에 알리는 훅을 설치합니다. <code className="font-mono">.claude/settings.local.json</code>에만 쓰고 커밋되지 않습니다. 앱 밖에서 claude를 실행하면 아무 일도 하지 않습니다.</span>
             </label>
-            <button onClick={() => void openPreview()} className="text-[13px] text-blue-300 hover:text-blue-200 underline underline-offset-2">설치될 내용 미리보기</button>
+            <button onClick={() => void openPreview()} className="text-[14px] text-blue-300 hover:text-blue-200 underline underline-offset-2">설치될 내용 미리보기</button>
           </section>
         )}
 
-        {error && <div role="alert" className="px-4 py-2.5 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
+        {error && <div role="alert" className="px-4 py-2.5 rounded-md bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
 
-        <div className="flex justify-end gap-2">
-          {onCancel && <button onClick={onCancel} className="px-4 py-2.5 rounded-lg border border-zinc-700 text-[13px] text-zinc-300 hover:bg-zinc-800">취소</button>}
-          <button onClick={() => void handleCreate(true)} disabled={!canSubmit} className="px-4 py-2.5 rounded-lg border border-zinc-700 text-[13px] text-zinc-200 hover:bg-zinc-800 disabled:opacity-40">등록 후 Bootstrap</button>
-          <button onClick={() => void handleCreate()} disabled={!canSubmit} className="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-[13px] text-white">
+        <div className="flex flex-wrap justify-end gap-2">
+          {onCancel && <button onClick={onCancel} className="btn border border-zinc-700 text-zinc-300 hover:bg-zinc-800">취소</button>}
+          <button onClick={() => void handleCreate(true)} disabled={!canSubmit} className="btn btn-default">등록 후 Bootstrap</button>
+          <button onClick={() => void handleCreate()} disabled={!canSubmit} className="btn btn-primary">
             {loading ? '등록 중…' : '등록'}
           </button>
         </div>

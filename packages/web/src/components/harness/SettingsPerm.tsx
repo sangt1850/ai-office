@@ -53,87 +53,87 @@ export function SettingsPerm({ target, layer, files, reload }: Props) {
   }
 
   return (
-    <div className="h-full overflow-y-auto p-6 space-y-5">
+    <div className="h-full overflow-y-auto px-4 md:px-6 py-5 space-y-6">
       <SectionHeader title="설정 · 권한" sub={layer === 'project' ? '전역 → 프로젝트 → 개인 파일을 합친 결과입니다. deny가 ask, allow보다 먼저 판정됩니다.' : '전역 settings.json (이 계정의 모든 프로젝트에 적용)'}>
-        <div role="tablist" className="flex border border-zinc-700 rounded-lg overflow-hidden">
-          <button role="tab" aria-selected={tab === 'form'} onClick={() => setTab('form')} className={`px-3 py-1.5 text-[13px] ${tab === 'form' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}>폼</button>
-          <button role="tab" aria-selected={tab === 'raw'} onClick={() => setTab('raw')} className={`px-3 py-1.5 text-[13px] ${tab === 'raw' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}>파일별 원문</button>
+        <div role="tablist" className="segmented">
+          <button role="tab" aria-selected={tab === 'form'} onClick={() => setTab('form')}>폼</button>
+          <button role="tab" aria-selected={tab === 'raw'} onClick={() => setTab('raw')}>파일별 원문</button>
         </div>
       </SectionHeader>
-      {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
-      {eff?.errors.map((e) => <div key={e.key} role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{fileLabel(e.key)}: JSON 오류 {e.message} (원문 탭에서 고치세요)</div>)}
+      {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
+      {eff?.errors.map((e) => <div key={e.key} role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{fileLabel(e.key)}: JSON 오류 {e.message} (원문 탭에서 고치세요)</div>)}
 
       {tab === 'form' && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,460px),1fr))] gap-5 items-start">
-          <section aria-labelledby="perm-h" className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-3">
-            <h3 id="perm-h" className="text-[15px] font-semibold text-zinc-100">권한 규칙</h3>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,460px),1fr))] gap-4 items-start">
+          <section aria-labelledby="perm-h" className="card p-4 space-y-3">
+            <h3 id="perm-h" className="card-title">권한 규칙</h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-[13px] min-w-[460px]">
-                <thead><tr className="text-left text-zinc-500"><th className="py-1.5 px-1.5 font-medium">판정</th><th className="py-1.5 px-1.5 font-medium">규칙</th><th className="py-1.5 px-1.5 font-medium">파일</th><th className="w-8"><span className="sr-only">삭제</span></th></tr></thead>
+              <table className="w-full text-[14px] min-w-[460px]">
+                <thead><tr className="text-left text-zinc-400"><th className="h-9 py-2 px-3 text-[13px] font-medium">판정</th><th className="h-9 py-2 px-3 text-[13px] font-medium">규칙</th><th className="h-9 py-2 px-3 text-[13px] font-medium">파일</th><th className="w-8"><span className="sr-only">삭제</span></th></tr></thead>
                 <tbody>
                   {eff?.rules.map((r, i) => {
                     const canEdit = editable.includes(r.sourceKey);
                     return (
                       <tr key={i} className="border-t border-zinc-800" data-testid="perm-rule">
-                        <td className={`py-1.5 px-1.5 ${r.kind === 'deny' ? 'text-red-300' : r.kind === 'ask' ? 'text-amber-300' : 'text-emerald-300'}`}>{r.kind}</td>
-                        <td className="py-1.5 px-1.5 font-mono break-all">{r.rule}</td>
-                        <td className="py-1.5 px-1.5 text-zinc-400">{r.sourceLabel}{!canEdit && <span className="text-[11px]"> (잠김)</span>}</td>
-                        <td className="py-1.5 px-1.5 text-right">
-                          {canEdit && <button aria-label={`${r.rule} 삭제`} onClick={() => void ruleChange('remove', r.kind, r.rule, r.sourceKey)} className="text-zinc-500 hover:text-red-300">✕</button>}
+                        <td className={`py-2.5 px-3 ${r.kind === 'deny' ? 'text-red-300' : r.kind === 'ask' ? 'text-amber-300' : 'text-emerald-300'}`}>{r.kind}</td>
+                        <td className="py-2.5 px-3 font-mono break-words">{r.rule}</td>
+                        <td className="py-2.5 px-3 text-zinc-400">{r.sourceLabel}{!canEdit && <span className="text-[12px]"> (잠김)</span>}</td>
+                        <td className="py-2.5 px-3 text-right">
+                          {canEdit && <button aria-label={`${r.rule} 삭제`} onClick={() => void ruleChange('remove', r.kind, r.rule, r.sourceKey)} className="text-zinc-400 hover:text-red-300">✕</button>}
                         </td>
                       </tr>
                     );
                   })}
-                  {eff && eff.rules.length === 0 && <tr><td colSpan={4} className="py-3 px-1.5 text-zinc-500">권한 규칙이 없습니다.</td></tr>}
+                  {eff && eff.rules.length === 0 && <tr><td colSpan={4} className="py-2.5 px-3 text-zinc-400">권한 규칙이 없습니다.</td></tr>}
                   <tr className="border-t border-zinc-800 bg-emerald-950/20">
-                    <td className="py-1.5 px-1.5">
-                      <select aria-label="판정" value={newKind} onChange={(e) => setNewKind(e.target.value as 'allow' | 'ask' | 'deny')} className="bg-zinc-950 border border-zinc-700 rounded-md px-1.5 py-1 text-[12px] text-zinc-100">
+                    <td className="py-2 px-3">
+                      <select aria-label="판정" value={newKind} onChange={(e) => setNewKind(e.target.value as 'allow' | 'ask' | 'deny')} className="field field-sm">
                         <option value="allow">allow</option><option value="ask">ask</option><option value="deny">deny</option>
                       </select>
                     </td>
-                    <td className="py-1.5 px-1.5">
+                    <td className="py-2 px-3">
                       <input aria-label="새 규칙" value={newRule} onChange={(e) => setNewRule(e.target.value)} placeholder="Bash(pnpm lint)" onKeyDown={(e) => { if (e.key === 'Enter' && newRule.trim()) void ruleChange('add', newKind, newRule.trim(), newFile); }}
-                        className="w-full bg-zinc-950 border border-zinc-700 rounded-md px-2 py-1 font-mono text-[12px] text-zinc-100" />
+                        className="field field-sm w-full font-mono" />
                     </td>
-                    <td className="py-1.5 px-1.5">
-                      <select aria-label="저장할 파일" value={newFile} onChange={(e) => setNewFile(e.target.value)} className="bg-zinc-950 border border-zinc-700 rounded-md px-1.5 py-1 text-[12px] text-zinc-100">
+                    <td className="py-2 px-3">
+                      <select aria-label="저장할 파일" value={newFile} onChange={(e) => setNewFile(e.target.value)} className="field field-sm w-full max-w-[220px]">
                         {editable.map((k) => <option key={k} value={k}>{fileLabel(k)}</option>)}
                       </select>
                     </td>
-                    <td className="py-1.5 px-1.5"><button aria-label="규칙 추가" disabled={!newRule.trim()} onClick={() => void ruleChange('add', newKind, newRule.trim(), newFile)} className="text-emerald-300 disabled:opacity-30">＋</button></td>
+                    <td className="py-2 px-3"><button aria-label="규칙 추가" disabled={!newRule.trim()} onClick={() => void ruleChange('add', newKind, newRule.trim(), newFile)} className="text-emerald-300 disabled:opacity-30">＋</button></td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <p className="text-[12px] text-zinc-500">예: <code className="font-mono">Bash(npm run test *)</code>, <code className="font-mono">Bash(git push:*)</code>, <code className="font-mono">Read(./.env)</code>, <code className="font-mono">WebFetch(domain:example.com)</code></p>
+            <p className="text-[13px] text-zinc-400 [overflow-wrap:anywhere]">예: <code className="font-mono">Bash(npm run test *)</code>, <code className="font-mono">Bash(git push:*)</code>, <code className="font-mono">Read(./.env)</code>, <code className="font-mono">WebFetch(domain:example.com)</code></p>
           </section>
 
-          <div className="space-y-5">
-            <section aria-labelledby="check-h" className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2.5">
-              <h3 id="check-h" className="text-[15px] font-semibold text-zinc-100">명령 검사</h3>
+          <div className="space-y-4">
+            <section aria-labelledby="check-h" className="card p-4 space-y-3">
+              <h3 id="check-h" className="card-title">명령 검사</h3>
               <div className="flex gap-2">
                 <input aria-label="검사할 명령" value={checkInput} onChange={(e) => setCheckInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void check(); }} placeholder="Bash(git push origin main)"
-                  className="flex-1 min-w-0 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 font-mono text-[13px] text-zinc-100" />
+                  className="field flex-1 min-w-0 font-mono" />
                 <Btn onClick={() => void check()} disabled={!checkInput.trim()}>검사</Btn>
               </div>
               {checkResult && (
-                <div data-testid="check-result" className={`px-3 py-2 rounded-lg border text-[13px] ${DECISION_CLASS[checkResult.decision]}`}>
+                <div data-testid="check-result" className={`px-3 py-2 rounded-lg border text-[14px] ${DECISION_CLASS[checkResult.decision]}`}>
                   {DECISION_LABEL[checkResult.decision]}{checkResult.rule && <> · {checkResult.rule.sourceLabel}의 <code className="font-mono">{checkResult.rule.kind} {checkResult.rule.rule}</code></>}
                 </div>
               )}
             </section>
-            <section aria-labelledby="vals-h" className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2">
-              <h3 id="vals-h" className="text-[15px] font-semibold text-zinc-100">그 밖의 설정</h3>
-              {eff?.defaultMode && <div className="text-[13px] text-zinc-300">권한 모드: <code className="font-mono">{eff.defaultMode}</code></div>}
-              {eff?.values.length === 0 && <p className="text-[13px] text-zinc-500">없음</p>}
+            <section aria-labelledby="vals-h" className="card p-4 space-y-3">
+              <h3 id="vals-h" className="card-title">그 밖의 설정</h3>
+              {eff?.defaultMode && <div className="text-[14px] text-zinc-300">권한 모드: <code className="font-mono">{eff.defaultMode}</code></div>}
+              {eff?.values.length === 0 && <p className="text-[14px] text-zinc-400">없음</p>}
               {eff?.values.map((v) => (
-                <div key={v.key} className="text-[13px] flex gap-3 items-baseline">
-                  <code className="font-mono text-zinc-200 shrink-0">{v.key}</code>
-                  <span className="font-mono text-zinc-400 truncate flex-1">{JSON.stringify(v.value)}</span>
-                  <span className="text-[12px] text-zinc-500 shrink-0">{v.sourceLabel}{v.overridden.length ? ` (덮어씀: ${v.overridden.map((o) => o.sourceLabel).join(', ')})` : ''}</span>
+                <div key={v.key} className="text-[14px] flex flex-wrap gap-x-3 gap-y-0.5 items-baseline">
+                  <code className="font-mono text-zinc-200 shrink-0 max-w-full break-all">{v.key}</code>
+                  <span className="font-mono text-zinc-400 truncate flex-1 min-w-0">{JSON.stringify(v.value)}</span>
+                  <span className="text-[13px] text-zinc-400 shrink-0">{v.sourceLabel}{v.overridden.length ? ` (덮어씀: ${v.overridden.map((o) => o.sourceLabel).join(', ')})` : ''}</span>
                 </div>
               ))}
-              <p className="text-[12px] text-zinc-500">모델·env 같은 값은 파일별 원문 탭에서 고칩니다. 폼에 없는 키도 그대로 보존됩니다.</p>
+              <p className="text-[13px] text-zinc-400">모델·env 같은 값은 파일별 원문 탭에서 고칩니다. 폼에 없는 키도 그대로 보존됩니다.</p>
             </section>
           </div>
         </div>
@@ -168,7 +168,7 @@ function RawSettings({ target, keys, files, reload, label }: { target: Target; k
     <div className="space-y-3">
       <div className="flex gap-2 items-center flex-wrap">
         {keys.map((k) => (
-          <button key={k} onClick={() => setKey(k)} aria-pressed={k === key} className={`px-3 py-1.5 rounded-lg text-[13px] ${k === key ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-900'}`}>{label(k)}</button>
+          <button key={k} onClick={() => setKey(k)} aria-pressed={k === key} className={`inline-flex items-center h-9 md:h-8 px-3 rounded-md text-[14px] whitespace-nowrap ${k === key ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-900'}`}>{label(k)}</button>
         ))}
         <div className="ml-auto flex gap-2">
           <Btn kind="ghost" disabled={!file || text === file.text} onClick={() => file && setText(file.text)}>되돌리기</Btn>

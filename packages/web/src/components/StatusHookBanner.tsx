@@ -32,10 +32,10 @@ export function StatusHookBanner({ project, onChanged }: { project: Project; onC
   }
 
   return (
-    <div className="flex items-center gap-3 px-5 py-2 bg-amber-950/40 border-b border-amber-900/60 text-[13px] text-amber-100" data-testid="status-hook-banner">
-      <span className="flex-1">상태 보고 훅이 꺼져 있어 작업중·권한대기·완료 상태와 알림이 표시되지 않습니다.</span>
-      {error && <span className="text-red-300 text-[12px]">{error}</span>}
-      <button onClick={() => void openPreview()} className="px-3 py-1 rounded-md bg-amber-700 hover:bg-amber-600 text-white">켜기</button>
+    <div className="flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-2 px-4 md:px-6 py-2 bg-amber-950/40 border-b border-amber-900/60 text-[14px] text-amber-100" data-testid="status-hook-banner">
+      <span className="flex-1 min-w-[12rem]">상태 보고 훅이 꺼져 있어 작업중·권한대기·완료 상태와 알림이 표시되지 않습니다.</span>
+      {error && <span className="text-red-300 text-[13px]">{error}</span>}
+      <button onClick={() => void openPreview()} className="btn btn-sm bg-amber-700 hover:bg-amber-600 text-white">켜기</button>
       {preview && (
         <DiffDialog
           title="상태 보고 훅 설치"

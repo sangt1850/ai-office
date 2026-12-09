@@ -15,11 +15,11 @@ export function Banner({ tone = 'warn', children, action, onClose, testId }: {
   testId?: string;
 }) {
   return (
-    <div className={`flex items-start gap-3 px-5 py-2 border-b text-[13px] ${TONES[tone]}`} data-testid={testId} role="status">
+    <div className={`flex items-center gap-3 px-4 md:px-6 py-2.5 border-b text-[14px] ${TONES[tone]}`} data-testid={testId} role="status">
       <div className="flex-1 leading-[18px]">{children}</div>
       {action}
       {onClose && (
-        <button onClick={onClose} className="text-[12px] opacity-70 hover:opacity-100 shrink-0" aria-label="닫기">닫기</button>
+        <button onClick={onClose} className="text-[13px] opacity-70 hover:opacity-100 shrink-0" aria-label="닫기">닫기</button>
       )}
     </div>
   );

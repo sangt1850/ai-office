@@ -84,19 +84,19 @@ export function HooksView({ project, files, reload }: { project: Project; files:
   }
 
   return (
-    <div className="h-full overflow-y-auto p-6 space-y-5">
+    <div className="h-full overflow-y-auto px-4 md:px-6 py-5 space-y-6">
       <SectionHeader title="훅 라이브러리" sub="미리 만든 훅을 이 프로젝트에 켜고 끕니다. 기기마다 다른 경로를 쓰므로 커밋되지 않는 settings.local.json에만 씁니다. 실행 중인 세션에도 바로 반영됩니다." />
-      {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
+      {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,400px),1fr))] gap-4">
-        <article className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2" data-testid="hook-card-status">
-          <div className="flex items-center gap-2"><h3 className="font-semibold text-zinc-100 flex-1">앱 상태 보고</h3><span className="text-[12px] text-zinc-400">{project.statusHook ? '켜짐 (잠김)' : '꺼짐'}</span></div>
-          <div className="flex gap-1.5"><span className="font-mono text-[11px] border border-zinc-700 rounded px-1.5 text-zinc-300">여러 시점</span></div>
-          <p className="text-[13px] text-zinc-300">사이드바 상태 점과 알림에 쓰입니다. 앱 밖에서 claude를 실행하면 아무것도 하지 않습니다.</p>
+        <article className="card p-4 space-y-3" data-testid="hook-card-status">
+          <div className="flex items-center gap-2"><h3 className="card-title flex-1">앱 상태 보고</h3><span className="text-[13px] text-zinc-400">{project.statusHook ? '켜짐 (잠김)' : '꺼짐'}</span></div>
+          <div className="flex gap-1.5"><span className="badge font-mono border border-zinc-700 text-zinc-300">여러 시점</span></div>
+          <p className="text-[14px] text-zinc-300">사이드바 상태 점과 알림에 쓰입니다. 앱 밖에서 claude를 실행하면 아무것도 하지 않습니다.</p>
         </article>
         {lib?.map((h) => (
-          <article key={h.id} className={`bg-zinc-900 border rounded-xl p-4 space-y-2.5 ${h.installed ? 'border-blue-900' : 'border-zinc-800'}`} data-testid={`hook-card-${h.id}`}>
+          <article key={h.id} className={`bg-zinc-900 border rounded-lg p-4 space-y-3 ${h.installed ? 'border-blue-900' : 'border-zinc-800'}`} data-testid={`hook-card-${h.id}`}>
             <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-zinc-100 flex-1">{h.name}</h3>
+              <h3 className="card-title flex-1">{h.name}</h3>
               <button
                 role="switch"
                 aria-checked={h.installed}
@@ -105,21 +105,21 @@ export function HooksView({ project, files, reload }: { project: Project; files:
                 className={`w-[46px] h-[26px] rounded-full p-[3px] flex ${h.installed ? 'justify-end bg-blue-600' : 'justify-start bg-zinc-700'}`}
               ><span className="w-5 h-5 rounded-full bg-white" /></button>
             </div>
-            <div className="flex gap-1.5 flex-wrap">
-              <span className="font-mono text-[11px] border border-zinc-700 rounded px-1.5 text-zinc-300">{h.event}{h.matcher ? ` · ${h.matcher}` : ''}</span>
-              <span className="text-[11px] text-zinc-500">{h.installed ? '켜짐 · settings.local.json' : '꺼짐'}</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="badge font-mono border border-zinc-700 text-zinc-300">{h.event}{h.matcher ? ` · ${h.matcher}` : ''}</span>
+              <span className="text-[12px] text-zinc-400">{h.installed ? '켜짐 · settings.local.json' : '꺼짐'}</span>
             </div>
-            <p className="text-[13px] text-zinc-300 leading-relaxed">{h.description}</p>
+            <p className="text-[14px] text-zinc-300 leading-relaxed">{h.description}</p>
             {h.needsCommand && (
-              <div className="space-y-1.5">
-                <label className="flex flex-col gap-1 text-[12px] text-zinc-400">실행할 명령
+              <div className="space-y-3">
+                <label className="flex flex-col gap-1.5 text-[13px] text-zinc-400">실행할 명령
                   <input aria-label={`${h.name} 명령`} value={cmd[h.id] ?? ''} onChange={(e) => setCmd((c) => ({ ...c, [h.id]: e.target.value }))} placeholder={h.defaultCommand || '예: pnpm test'}
-                    className="bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 font-mono text-[12px] text-zinc-100" />
+                    className="field font-mono" />
                 </label>
                 {h.id === 'auto-check' && (
-                  <label className="flex flex-col gap-1 text-[12px] text-zinc-400">대상 확장자 (쉼표, 비우면 전부)
+                  <label className="flex flex-col gap-1.5 text-[13px] text-zinc-400">대상 확장자 (쉼표, 비우면 전부)
                     <input aria-label={`${h.name} 확장자`} value={exts[h.id] ?? ''} onChange={(e) => setExts((c) => ({ ...c, [h.id]: e.target.value }))} placeholder="ts,tsx"
-                      className="bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 font-mono text-[12px] text-zinc-100" />
+                      className="field font-mono" />
                   </label>
                 )}
                 {h.installed && (cmd[h.id] !== h.command || (h.id === 'auto-check' && exts[h.id] !== h.exts)) && (
@@ -127,31 +127,31 @@ export function HooksView({ project, files, reload }: { project: Project; files:
                 )}
               </div>
             )}
-            <div className="flex justify-between text-[12px] text-zinc-500 border-t border-zinc-800 pt-2" data-testid={`hook-fired-${h.id}`}>
+            <div className="flex justify-between text-[13px] text-zinc-400 border-t border-zinc-800 pt-3" data-testid={`hook-fired-${h.id}`}>
               <span>{h.firedCount > 0 ? `마지막 발동 ${relativeTime(sqliteTime(h.lastFired ?? ''))} · 총 ${h.firedCount}회` : '발동 기록 없음'}</span>
             </div>
           </article>
         ))}
       </div>
 
-      <section className="space-y-2">
+      <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <h3 className="text-[15px] font-semibold text-zinc-100 flex-1">직접 만든 훅</h3>
+          <h3 className="text-[17px] font-semibold text-zinc-100 flex-1">직접 만든 훅</h3>
           <Btn onClick={() => openHarness('settings')}>설정 원문에서 추가</Btn>
         </div>
-        <div className="overflow-x-auto border border-zinc-800 rounded-xl">
-          <table className="w-full text-[13px] min-w-[640px]">
-            <thead><tr className="text-left text-zinc-500 bg-zinc-900"><th className="py-2 px-3 font-medium">이벤트</th><th className="py-2 px-3 font-medium">대상</th><th className="py-2 px-3 font-medium">명령</th><th className="py-2 px-3 font-medium">파일</th></tr></thead>
+        <div className="overflow-x-auto border border-zinc-800 rounded-lg">
+          <table className="w-full text-[14px] min-w-[640px]">
+            <thead><tr className="text-left text-zinc-400 bg-zinc-900"><th className="h-9 py-2 px-3 text-[13px] font-medium">이벤트</th><th className="h-9 py-2 px-3 text-[13px] font-medium">대상</th><th className="h-9 py-2 px-3 text-[13px] font-medium">명령</th><th className="h-9 py-2 px-3 text-[13px] font-medium">파일</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i} className="border-t border-zinc-800" data-testid="hook-row">
-                  <td className="py-2 px-3 font-mono text-zinc-200">{r.event}</td>
-                  <td className="py-2 px-3 font-mono text-zinc-400">{r.matcher ?? '-'}</td>
-                  <td className="py-2 px-3 font-mono text-zinc-300 break-all">{r.command}</td>
-                  <td className="py-2 px-3 text-zinc-500">{r.file}</td>
+                  <td className="py-2.5 px-3 font-mono text-zinc-200">{r.event}</td>
+                  <td className="py-2.5 px-3 font-mono text-zinc-400">{r.matcher ?? '-'}</td>
+                  <td className="py-2.5 px-3 font-mono text-zinc-300 break-all">{r.command}</td>
+                  <td className="py-2.5 px-3 text-zinc-400">{r.file}</td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={4} className="py-4 px-3 text-zinc-500">앱 라이브러리 밖의 훅이 없습니다.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={4} className="py-2.5 px-3 text-zinc-400">앱 라이브러리 밖의 훅이 없습니다.</td></tr>}
             </tbody>
           </table>
         </div>

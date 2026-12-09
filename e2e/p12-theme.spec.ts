@@ -27,6 +27,16 @@ test('theme: app mode, accent and terminal color persist and apply live', async 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await bodyBg(page)).not.toBe(darkBg);
   expect(await rootVar(page, '--term-bg')).toBe('#ffffff');
+  const lightPanel = await page.locator('main').evaluate((el) => getComputedStyle(el.firstElementChild ?? el).backgroundColor);
+
+  // back to dark restores every palette shade, not just the canvas
+  await page.getByTestId('theme-mode-dark').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await bodyBg(page)).toBe(darkBg);
+  expect(await rootVar(page, '--color-zinc-900')).toBe('');
+  expect(await page.locator('main').evaluate((el) => getComputedStyle(el.firstElementChild ?? el).backgroundColor)).not.toBe(lightPanel);
+  await page.getByTestId('theme-mode-light').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   // accent swaps the violet scale (500 stays the same in both modes)
   await page.getByTestId('theme-accent-emerald').click();
@@ -48,7 +58,7 @@ test('theme: app mode, accent and terminal color persist and apply live', async 
   // the live xterm picked the preset background
   await page.getByTestId('project-테마테스트').click();
   await expect(xterm(page)).toContainText('FAKE-TTY', { timeout: 15_000 });
-  await expect(xterm(page).locator('xpath=../..')).toHaveCSS('background-color', 'rgb(40, 42, 54)');
+  await expect(page.getByTestId('terminal-frame').filter({ visible: true })).toHaveCSS('background-color', 'rgb(40, 42, 54)');
 
   // changing the terminal theme while a terminal is open applies live
   await page.getByRole('button', { name: '설정' }).click();

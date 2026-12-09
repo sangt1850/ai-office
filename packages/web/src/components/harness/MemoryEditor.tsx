@@ -100,24 +100,24 @@ export function MemoryEditor({ target, layer, files, reload }: Props) {
   const threadKey = `edit:${target.projectId ?? target.accountId ?? 'global'}:${key}`;
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex-1 min-w-0 overflow-y-auto p-6 space-y-4">
+    <div className="flex flex-col lg:flex-row h-full min-h-0">
+      <div className="flex-1 min-w-0 min-h-0 overflow-y-auto px-4 md:px-6 py-5 space-y-4">
         <div className="flex items-center gap-2 flex-wrap">
-          <div role="tablist" aria-label="메모리 파일" className="flex gap-1">
+          <div role="tablist" aria-label="메모리 파일" className="flex gap-1 max-w-full overflow-x-auto no-scrollbar">
             {candidates.map((c) => (
               <button key={c.key} role="tab" aria-selected={c.key === key} onClick={() => setKey(c.key)}
-                className={`px-3 py-1.5 rounded-lg font-mono text-[13px] ${c.key === key ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-900'}`}>
-                {c.rel}{!c.exists && <span className="ml-1 text-[11px] text-zinc-500">(없음)</span>}
-                {c.issues.length > 0 && <span className="ml-1 text-[11px] text-amber-300">⚠{c.issues.length}</span>}
+                className={`shrink-0 whitespace-nowrap inline-flex items-center h-9 md:h-8 px-3 rounded-md font-mono text-[14px] ${c.key === key ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-900'}`}>
+                {c.rel}{!c.exists && <span className="ml-1 text-[12px] text-zinc-400">(없음)</span>}
+                {c.issues.length > 0 && <span className="ml-1 text-[12px] text-amber-300">⚠{c.issues.length}</span>}
               </button>
             ))}
           </div>
           {file && <ScopeBadge scope={toScope(file.scope)} />}
-          {file && <span className="text-[12px] text-zinc-500">{file.exists ? `${draft.split('\n').length - (draft.endsWith('\n') ? 1 : 0)}줄` : '새 파일'} · {SCOPE_LABEL[file.scope]}</span>}
-          <div className="ml-auto flex items-center gap-2">
-            <div role="tablist" className="flex border border-zinc-700 rounded-lg overflow-hidden">
-              <button role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')} className={`px-3 py-1.5 text-[13px] ${tab === 'edit' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}>편집</button>
-              <button role="tab" aria-selected={tab === 'preview'} onClick={() => setTab('preview')} className={`px-3 py-1.5 text-[13px] ${tab === 'preview' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400'}`}>미리보기</button>
+          {file && <span className="text-[13px] text-zinc-400">{file.exists ? `${draft.split('\n').length - (draft.endsWith('\n') ? 1 : 0)}줄` : '새 파일'} · {SCOPE_LABEL[file.scope]}</span>}
+          <div className="ml-auto flex items-center gap-2 flex-wrap">
+            <div role="tablist" className="segmented">
+              <button role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')}>편집</button>
+              <button role="tab" aria-selected={tab === 'preview'} onClick={() => setTab('preview')}>미리보기</button>
             </div>
             {!assistOpen && <Btn onClick={() => setAssistOpen(true)}>Claude에게 수정 요청</Btn>}
             <Btn kind="ghost" disabled={!dirty} onClick={() => { if (file) { setDraft(file.text); setAiMarked(null); } }}>되돌리기</Btn>
@@ -125,25 +125,25 @@ export function MemoryEditor({ target, layer, files, reload }: Props) {
           </div>
         </div>
 
-        {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
-        {aiMarked && <div className="text-[12px] text-emerald-300">Claude 초안 v{aiMarked}이 편집기에 반영됐습니다. 확인 후 저장하세요.</div>}
+        {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
+        {aiMarked && <div className="text-[13px] text-emerald-300">Claude 초안 v{aiMarked}이 편집기에 반영됐습니다. 확인 후 저장하세요.</div>}
 
-        <div className="flex gap-2 flex-wrap items-center bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5">
-          <span className="text-[13px] text-zinc-300">규칙 한 줄 추가</span>
-          <select aria-label="섹션" value={section} onChange={(e) => setSection(e.target.value)} className="bg-zinc-950 border border-zinc-700 rounded-md px-2 py-1.5 text-[13px] text-zinc-100">
+        <div className="card flex gap-2 flex-wrap items-center px-4 py-3">
+          <span className="text-[14px] text-zinc-300">규칙 한 줄 추가</span>
+          <select aria-label="섹션" value={section} onChange={(e) => setSection(e.target.value)} className="field max-w-full">
             <option value="">파일 끝</option>
             {hs.map((h) => <option key={h.line} value={String(h.line)}>{'#'.repeat(h.level)} {h.title}</option>)}
           </select>
           <input aria-label="규칙 내용" value={rule} onChange={(e) => setRule(e.target.value)} placeholder="예: 날짜는 LocalDate만 사용한다"
             onKeyDown={(e) => { if (e.key === 'Enter') { setDraft((d) => insertRule(d, section ? Number(section) : null, rule)); setRule(''); } }}
-            className="flex-1 min-w-[200px] bg-zinc-950 border border-zinc-700 rounded-md px-3 py-1.5 text-[13px] text-zinc-100 outline-none focus:border-zinc-500" />
+            className="field flex-1 min-w-[200px] focus:border-zinc-500" />
           <Btn disabled={!rule.trim()} onClick={() => { setDraft((d) => insertRule(d, section ? Number(section) : null, rule)); setRule(''); }}>추가</Btn>
         </div>
 
         <div className="flex gap-4">
           {hs.length > 0 && (
-            <nav aria-label="문서 개요" className="w-[180px] shrink-0 space-y-0.5 text-[13px] hidden lg:block">
-              <div className="text-[12px] text-zinc-500 px-2 pb-1">문서 개요</div>
+            <nav aria-label="문서 개요" className="w-[180px] shrink-0 space-y-0.5 text-[14px] hidden lg:block">
+              <div className="text-[13px] text-zinc-400 px-2 pb-1">문서 개요</div>
               {hs.map((h) => {
                 const warn = issues.some((i) => i.line && i.line > h.line && (hs.find((x) => x.line > h.line)?.line ?? Infinity) > i.line);
                 return (
@@ -157,13 +157,13 @@ export function MemoryEditor({ target, layer, files, reload }: Props) {
           <div className="flex-1 min-w-0 space-y-3">
             {tab === 'edit'
               ? <CodeArea label="메모리 파일 내용" testId="memory-editor" value={draft} onChange={(v) => { setDraft(v); }} issues={issues} minRows={22} />
-              : <div className="border border-zinc-800 rounded-lg p-5 bg-zinc-950/40 min-h-[300px]"><MarkdownPreview text={draft} /></div>}
+              : <div className="border border-zinc-800 rounded-lg p-4 bg-zinc-950/40 min-h-[300px]"><MarkdownPreview text={draft} /></div>}
             <IssueList issues={issues} />
           </div>
         </div>
       </div>
       {assistOpen && file && (
-        <div className="w-[360px] shrink-0 min-h-0">
+        <div className="fixed inset-0 z-40 md:static md:z-auto h-dvh md:h-[55%] lg:h-auto w-full lg:w-[360px] shrink-0 min-h-0">
           <AssistPanel
             target={target}
             threadKey={threadKey}

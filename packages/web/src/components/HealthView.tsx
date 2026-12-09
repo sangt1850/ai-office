@@ -116,39 +116,41 @@ export function HealthView() {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-zinc-900 overflow-hidden">
-      <header className="flex items-center gap-3 px-6 py-4 border-b border-zinc-800 flex-wrap">
-        <h1 className="text-[20px] font-semibold text-zinc-100">하네스 점검</h1>
-        <span className="text-[13px] text-zinc-400">프로젝트 {projects.length}개 + 전역 · 점검은 파일을 바꾸지 않습니다</span>
-        <div className="ml-auto flex items-center gap-2 flex-wrap">
-          <select aria-label="모순 찾을 프로젝트" value={conflictProject} onChange={(e) => setConflictProject(e.target.value)} className="bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-[13px] text-zinc-100">
+      <header className="shrink-0 flex items-center gap-x-4 gap-y-2 px-4 md:px-6 py-5 border-b border-zinc-800 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-[22px] leading-6 font-semibold text-zinc-100">하네스 점검</h1>
+          <span className="block text-[14px] text-zinc-400 mt-1">프로젝트 {projects.length}개 + 전역 · 점검은 파일을 바꾸지 않습니다</span>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <select aria-label="모순 찾을 프로젝트" value={conflictProject} onChange={(e) => setConflictProject(e.target.value)} className="field max-w-full min-w-0">
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <Btn onClick={() => void findConflicts()} disabled={conflictBusy || !conflictProject}>{conflictBusy ? 'Claude가 찾는 중…' : 'Claude로 충돌 규칙 찾기'}</Btn>
           <Btn onClick={load} disabled={loading}>{loading ? '점검 중…' : '지금 점검'}</Btn>
         </div>
       </header>
-      <main className="flex-1 overflow-y-auto p-6 space-y-5">
-        {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3" data-testid="health-summary">
+      <main className="flex-1 overflow-y-auto px-4 md:px-6 py-5 space-y-6">
+        {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-3" data-testid="health-summary">
           <Card label="비대해진 문서" n={counts.bloat} warn />
           <Card label="서로 충돌하는 규칙" n={counts.conflict} danger />
           <Card label="안 쓰는 스킬" n={counts.unused} />
           <Card label="발동 안 한 훅" n={counts.quiet} />
           <Card label="전역 승격 후보" n={counts.promote} />
         </div>
-        <section aria-labelledby="hl" className="bg-zinc-950/40 border border-zinc-800 rounded-xl overflow-hidden">
+        <section aria-labelledby="hl" className="bg-zinc-950/40 border border-zinc-800 rounded-lg overflow-hidden">
           <h2 id="hl" className="px-4 py-3 text-[15px] font-semibold text-zinc-100 border-b border-zinc-800">발견한 항목</h2>
-          {findings?.length === 0 && <p className="px-4 py-4 text-[13px] text-zinc-500">정리할 것이 없습니다.</p>}
+          {findings?.length === 0 && <p className="px-4 py-3 text-[14px] text-zinc-400">정리할 것이 없습니다.</p>}
           <ul>
             {findings?.map((f) => (
-              <li key={f.fingerprint} className="flex items-start gap-3 px-4 py-3 border-t border-zinc-800 first:border-t-0" data-testid="health-item">
-                <span className={`w-20 shrink-0 text-[13px] ${TYPE_CLASS[f.type]}`}>{TYPE_LABEL[f.type]}</span>
-                <span className="w-24 shrink-0 text-[13px] text-zinc-400">{f.projectName}</span>
-                <span className="flex-1 min-w-0 text-[13px] text-zinc-200">
+              <li key={f.fingerprint} className="flex flex-wrap lg:flex-nowrap items-start gap-x-3 gap-y-2 px-4 py-3 border-t border-zinc-800 first:border-t-0" data-testid="health-item">
+                <span className={`w-20 shrink-0 text-[14px] ${TYPE_CLASS[f.type]}`}>{TYPE_LABEL[f.type]}</span>
+                <span className="w-24 shrink-0 text-[14px] text-zinc-400">{f.projectName}</span>
+                <span className="flex-1 min-w-[220px] lg:min-w-0 text-[14px] text-zinc-200">
                   {f.message}
-                  {f.note && <span className="block text-[12px] text-zinc-500 mt-0.5">{f.note}</span>}
+                  {f.note && <span className="block text-[13px] text-zinc-400 mt-0.5">{f.note}</span>}
                 </span>
-                <span className="flex gap-1.5 shrink-0">
+                <span className="flex flex-wrap gap-2 shrink-0">
                   {f.type === 'promote' && <Btn kind="primary" onClick={() => void startPromote(f)}>전역으로 올리기</Btn>}
                   {f.proposable && <Btn onClick={() => void propose(f)}>제안 만들기</Btn>}
                   <Btn kind="ghost" onClick={() => void ignore(f)}>{f.type === 'quiet-hook' ? '확인함' : '무시'}</Btn>
@@ -157,7 +159,7 @@ export function HealthView() {
             ))}
           </ul>
         </section>
-        <p className="text-[12px] text-zinc-500">"제안 만들기"를 누르면 제안함으로 갑니다. 거기서 Claude와 다듬은 뒤 승인해야 적용됩니다. 무시한 항목은 다시 보이지 않습니다.</p>
+        <p className="text-[13px] text-zinc-400">"제안 만들기"를 누르면 제안함으로 갑니다. 거기서 Claude와 다듬은 뒤 승인해야 적용됩니다. 무시한 항목은 다시 보이지 않습니다.</p>
       </main>
       {promote && (
         <DiffDialog
@@ -178,9 +180,9 @@ export function HealthView() {
 
 function Card({ label, n, warn, danger }: { label: string; n: number; warn?: boolean; danger?: boolean }) {
   return (
-    <div className="bg-zinc-950/60 border border-zinc-800 rounded-xl p-3.5">
-      <div className="text-[12px] text-zinc-400">{label}</div>
-      <div className={`text-[22px] font-bold ${n && danger ? 'text-red-300' : n && warn ? 'text-amber-300' : 'text-zinc-100'}`}>{n}</div>
+    <div className="bg-zinc-950/60 border border-zinc-800 rounded-lg p-4 space-y-2">
+      <div className="text-[13px] text-zinc-400">{label}</div>
+      <div className={`text-[28px] leading-7 font-semibold tabular-nums ${n && danger ? 'text-red-300' : n && warn ? 'text-amber-300' : 'text-zinc-100'}`}>{n}</div>
     </div>
   );
 }

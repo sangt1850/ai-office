@@ -13,6 +13,7 @@ export function HistoryView({ target, files }: { target: Target; files: FileList
   const [detail, setDetail] = useState<(ChangeRecord & { before: string | null; after: string | null }) | null>(null);
   const [revert, setRevert] = useState<{ current: string; hash: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [phonePane, setPhonePane] = useState<'list' | 'detail'>('list');
   const [error, setError] = useState<string | null>(null);
 
   const load = () => harnessApi.changes(target).then((l) => { setList(l); if (sel === null && l[0]) setSel(l[0].id); }).catch((e) => setError(apiError(e).message));
@@ -48,34 +49,35 @@ export function HistoryView({ target, files }: { target: Target; files: FileList
 
   return (
     <div className="flex h-full min-h-0">
-      <section aria-label="이력 목록" className="w-[360px] shrink-0 border-r border-zinc-800 p-3 overflow-y-auto space-y-1">
-        <h2 className="text-[17px] font-semibold text-zinc-100 px-1 pb-2">변경 이력</h2>
-        {list?.length === 0 && <p className="px-1 text-[13px] text-zinc-500">앱에서 바꾼 하네스 변경이 여기에 쌓입니다.</p>}
+      <section aria-label="이력 목록" className={`${phonePane === 'detail' ? 'hidden md:block' : ''} w-full md:w-[300px] lg:w-[360px] shrink-0 md:border-r border-zinc-800 p-2 overflow-y-auto space-y-0.5`}>
+        <h2 className="text-[17px] font-semibold text-zinc-100 px-3 pt-1 pb-2">변경 이력</h2>
+        {list?.length === 0 && <p className="px-3 text-[14px] text-zinc-400">앱에서 바꾼 하네스 변경이 여기에 쌓입니다.</p>}
         {list?.map((c) => (
-          <button key={c.id} data-testid="history-item" onClick={() => setSel(c.id)} aria-pressed={c.id === sel}
-            className={`w-full text-left px-3 py-2 rounded-lg border flex flex-col gap-0.5 ${c.id === sel ? 'bg-slate-800 border-blue-500' : 'border-transparent hover:bg-zinc-900'}`}>
-            <span className="flex items-center gap-2 text-[12px] text-zinc-400"><span>#{c.id} · {relativeTime(sqliteTime(c.at))}</span><span className="ml-auto">{SOURCE[c.source] ?? c.source}</span></span>
-            <span className="text-[13px] text-zinc-100">{c.reason}</span>
-            <span className="font-mono text-[11px] text-zinc-500 break-all">{c.key.replace(/^[a-z]+:/, '')}</span>
+          <button key={c.id} data-testid="history-item" onClick={() => { setSel(c.id); setPhonePane('detail'); }} aria-pressed={c.id === sel}
+            className={`w-full text-left px-3 py-2.5 rounded-md border flex flex-col gap-0.5 ${c.id === sel ? 'bg-slate-800 border-blue-500' : 'border-transparent hover:bg-zinc-900'}`}>
+            <span className="flex items-center gap-2 text-[13px] text-zinc-400"><span>#{c.id} · {relativeTime(sqliteTime(c.at))}</span><span className="ml-auto">{SOURCE[c.source] ?? c.source}</span></span>
+            <span className="text-[14px] text-zinc-100">{c.reason}</span>
+            <span className="font-mono text-[12px] text-zinc-400 break-all">{c.key.replace(/^[a-z]+:/, '')}</span>
           </button>
         ))}
       </section>
-      <div className="flex-1 min-w-0 overflow-y-auto p-6 space-y-4">
-        {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[13px] text-red-200">{error}</div>}
+      <div className={`${phonePane === 'list' ? 'hidden md:block' : ''} flex-1 min-w-0 overflow-y-auto px-4 md:px-6 py-5 space-y-4`}>
+        <button onClick={() => setPhonePane('list')} className="btn btn-sm btn-ghost md:hidden">← 목록</button>
+        {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
         {detail && (
           <>
             <SectionHeader title={detail.reason} sub={`#${detail.id} · ${sqliteTime(detail.at)} · ${SOURCE[detail.source] ?? detail.source}`}>
               <Btn onClick={() => void startRevert()}>이 변경 되돌리기</Btn>
             </SectionHeader>
-            <div className="text-[13px] text-zinc-400 font-mono break-all">{detail.abs}</div>
-            <pre className="m-0 py-2 font-mono text-[12px] leading-[1.7] bg-sunken border border-zinc-800 rounded-lg overflow-x-auto" data-testid="history-diff">
+            <div className="text-[14px] text-zinc-400 font-mono break-all">{detail.abs}</div>
+            <pre className="m-0 py-2 font-mono text-[13px] leading-[1.7] bg-sunken border border-zinc-800 rounded-lg overflow-x-auto" data-testid="history-diff">
               {lines.map((l, i) => l.kind === 'gap'
-                ? <div key={i} className="px-3 text-zinc-600">⋯ {l.count}줄 같음</div>
-                : <div key={i} className={`px-3 whitespace-pre ${l.kind === 'add' ? 'bg-emerald-950 text-emerald-300' : l.kind === 'del' ? 'bg-red-950/70 text-red-300' : 'text-zinc-500'}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>)}
-              {detail.before === null && <div className="px-3 text-zinc-500">(새로 만든 파일)</div>}
-              {detail.after === null && <div className="px-3 text-zinc-500">(삭제한 파일)</div>}
+                ? <div key={i} className="px-3 text-zinc-500">⋯ {l.count}줄 같음</div>
+                : <div key={i} className={`px-3 whitespace-pre ${l.kind === 'add' ? 'bg-emerald-950 text-emerald-300' : l.kind === 'del' ? 'bg-red-950/70 text-red-300' : 'text-zinc-400'}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>)}
+              {detail.before === null && <div className="px-3 text-zinc-400">(새로 만든 파일)</div>}
+              {detail.after === null && <div className="px-3 text-zinc-400">(삭제한 파일)</div>}
             </pre>
-            <p className="text-[12px] text-zinc-500">되돌리기도 새 변경으로 기록되고, 변경 확인을 거칩니다. 이력은 로컬 DB에만 있고 하네스 동작과는 무관합니다.</p>
+            <p className="text-[13px] text-zinc-400">되돌리기도 새 변경으로 기록되고, 변경 확인을 거칩니다. 이력은 로컬 DB에만 있고 하네스 동작과는 무관합니다.</p>
           </>
         )}
       </div>
