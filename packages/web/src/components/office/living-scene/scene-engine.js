@@ -354,10 +354,7 @@ office:{label:'사람',
       {b:[276,238,282,258,0,15],d(){bx(276,238,282,258,0,15,'#3a948c','#2f7d78','#28706b');}}]});
     [[216,13],[232,14],[248,15]].forEach(([x,t],i)=>{sofa.slots.push({id:'s'+i,ax:t,ay:16,rx:x,ry:251,lift:9,face:'left'});sofa.affs.push({act:'sit',label:'소파에서 쉬는 중',sp:H,slot:'s'+i,sat:{energy:30,fun:20},dur:[10,20],pose:'sitsofa'});});
     addObj({id:'ctable',name:'커피 테이블',slots:[],affs:[],parts:[{b:[208,276,256,292,0,8],d(){bx(208,276,256,292,0,8,'#c08a58','#a8743f','#8f5f38');isoCyl(220,282,1.8,8,3,'#f4f4f4','#ffffff');bx(234,280,248,288,8,9,'#3f7cc0','#2f62a0','#2a5690');}}]});
-    // 빈백 2
-    for(const[id,cx,cy,ay,c]of[['bean1',300,232,14,'#e8b75a'],['bean2',300,288,18,'#7a9ad0']])
-      addObj({id,name:'빈백',slots:[{id:'f',ax:17,ay,rx:cx,ry:cy,lift:5,face:'left'}],affs:[{act:'bean',label:'빈백에서 뒹굴기',sp:H,slot:'f',sat:{energy:25,fun:25},dur:[10,18],pose:'bean'}],
-        parts:[{b:[cx-10,cy-10,cx+10,cy+10,0,5],d(){isoEll(cx+1,cy+1,11,0,'rgba(0,0,0,.14)');isoCyl(cx,cy,10,0,5,shade(c,-.15),c);isoEll(cx-3,cy-4,6,9,shade(c,.15));}}]});
+    // ai-office: bean bags removed (user request)
     // 보드게임 (풋살 테이블)
     addObj({id:'game',name:'보드게임 테이블',slots:[{id:'w',ax:7,ay:18,rx:124,ry:294,face:'right'},{id:'e',ax:12,ay:18,rx:196,ry:294,back:1,face:'left'}],
       affs:[{act:'game',label:'보드게임 한판',sp:H,slot:'w',sat:{fun:45,social:30},dur:[8,12],pose:'game',pair:1,emote:'ㅋㅋ'},{act:'game',label:'보드게임 한판',sp:H,slot:'e',sat:{fun:45,social:30},dur:[8,12],pose:'game',pair:1,emote:'ㅋㅋ'}],
@@ -388,8 +385,14 @@ office:{label:'사람',
     const G=GW,night=isNight();
     shell({cap:'#f6f2ea',L:'#e4ded2',R:'#f0ebe1',bL:'#b89a78',bR:'#c9a982',edgeL:'#b88a5e',edgeR:'#9c7650',floor:'#d9b48a'});
     const sky=night?'#1e2a4d':'#a9d6ea',sky2=night?'#26315a':'#c9e6f3';
-    for(const x0 of[84,132,180,228]){const i1=x0+6,i2=x0+34;RQ(i1,i2,28,54,'#ffffff');RQ(i1+2,i2-2,30,52,sky);RQ(i1+2,i2-2,30,37,sky2);RQ((i1+i2)/2-.8,(i1+i2)/2+.8,30,52,'#ffffff');
-      if(!night){RQ(i1+4,i1+10,30,34+(x0%7),'#9fb6cc');RQ(i1+13,i1+19,30,38-(x0%5),'#b9cbdc');}else{const p=W(i1+8,0,46);P(p[0],p[1],1,1,'#f4f1d0');}}
+    // ai-office: 4 separate windows -> one floor-to-ceiling window wall (like the dog/cat rooms)
+    { const bld=night?'#33406a':'#9fb6cc',bld2=night?'#2b3760':'#b9cbdc';
+      RQ(84,270,12,56,'#ffffff');RQ(86,268,14,54,sky);RQ(86,268,36,54,sky2);
+      for(let i=88;i<266;i+=9){const h=8+((i*13)%22);RQ(i,i+7,14,14+h,(i/9)%2<1?bld:bld2);if(night)for(let z=16;z<14+h;z+=4)if(hsh(i,z)>.55)RQ(i+1.5,i+3,z,z+1.4,'#f8e08a');}
+      if(!night){for(let k=0;k<2;k++){const cx=86+((T*2+k*90)%170);RQ(cx,cx+12,46-k*5,48.5-k*5,'#ffffff');}}
+      else for(let k=0;k<6;k++){const p=W(96+k*29,0,50-k%2*4);P(p[0],p[1],1,1,'#f4f1d0');}
+      for(let i=86;i<268;i+=36.4)RQ(i,i+1.6,14,54,'#ffffff');RQ(266.4,268,14,54,'#ffffff');
+      RQ(82,272,11,12.5,'#e4ded2'); }
     { const c=W(292,0,46);g.fillStyle='#5c3d26';g.beginPath();g.ellipse(c[0],c[1],4.2,5.2,-.45,0,7);g.fill();g.fillStyle='#fffaf0';g.beginPath();g.ellipse(c[0],c[1],3.4,4.3,-.45,0,7);g.fill();
       const now=new Date(),hh=(now.getHours()%12+now.getMinutes()/60)/12*Math.PI*2,mm=now.getMinutes()/60*Math.PI*2;g.strokeStyle='#2a2320';g.lineWidth=.6;g.beginPath();g.moveTo(c[0],c[1]);g.lineTo(c[0]+Math.sin(hh)*1.8,c[1]-Math.cos(hh)*2.2);g.moveTo(c[0],c[1]);g.lineTo(c[0]+Math.sin(mm)*2.8,c[1]-Math.cos(mm)*3.5);g.stroke(); }
     // 왼쪽 벽: 액자, TV, 포스터
@@ -401,7 +404,7 @@ office:{label:'사람',
     for(let j=8;j<G;j+=8)FQ(0,j,G,j+.6,'#c9a274');
     for(let j=0;j<G;j+=8)for(let i=(j/8%2)*24;i<G;i+=48)FQ(i,j,i+.6,j+8,'#c49a6c');
     floorAO();
-    if(!night){g.save();g.globalAlpha=.08;for(const x0 of[84,132,180,228])poly([W(x0+6,0),W(x0+34,0),W(x0+50,60),W(x0+22,60)],'#fff1c4');g.restore();}
+    if(!night){g.save();g.globalAlpha=.08;poly([W(86,0),W(268,0),W(290,70),W(108,70)],'#fff1c4');g.restore();}
   },
   lights(){const L=[];for(const id of['w1','w2','w3','w4','n1','n2','n3','s1','s2','s3'])if(inUse(O[id],'chair')){const s=O[id].slots[0],p=W(s.rx,s.ry,24);L.push([p[0],p[1],24,'rgba(120,170,255,.32)']);}
     for(const[x,y]of[[236,260],[76,256],[30,80]]){const p=W(x,y,30);L.push([p[0],p[1],60,'rgba(255,200,120,.22)']);}return L;}
@@ -530,15 +533,17 @@ cat:{label:'고양이',
       affs:[{act:'scratch',label:'스크래처 긁기',sp:C,slot:'f',sat:{play:20,comfort:15},dur:[5,9],pose:'scratch'}],
       parts:[{b:[x-8,y-8,x+8,y+8,0,tall+4],d(o){const u=inUse(o,'f');isoEll(x+1,y+1,10,0,'rgba(0,0,0,.12)');isoCyl(x,y,8,0,3,'#e3d9c8','#f4ede2');isoCyl(x,y,3.2,3,tall,'#d9b0a6','#e9c6bc');const p=W(x,y,0);for(let h=6;h<tall;h+=4)P(p[0]-3,p[1]-h,6,1,'#c79a90');
         isoCyl(x,y,4.4,tall+1,3,'#e3d9c8','#f4ede2');const sw=u?Math.round(Math.sin(T*8)*2):Math.round(Math.sin(T*1.5+x));P(p[0]+3+sw,p[1]-tall+2,1,7,'#8a8a8a');P(p[0]+2+sw,p[1]-tall+9,3,3,'#e86a92');}}]});
-    post('post1',100,100,6,7,30);post('post2',220,96,13,7,30);post('post3',240,250,14,16,26);
-    // 캣타워 A (안쪽 구석)
-    const tA=addObj({id:'towerA',name:'캣타워',slots:[{id:'mid',ax:3,ay:3,rx:38,ry:38,lift:29,on:1,jump:1,face:'right'},{id:'top',ax:1,ay:3,rx:20,ry:20,lift:52,on:1,jump:1,face:'right'}],
+    /* ai-office: post1 sat at x-y=0 like tower A's pole, so on screen it lined up under the tower and read as one tall tower — moved off that line */
+    post('post1',64,120,5,7,30);post('post2',220,96,13,7,30);post('post3',240,250,14,16,26);
+    // 캣타워 A (안쪽 구석) — ai-office: 기둥은 벽 모서리에 붙이고, 발판은 기둥에서 양쪽 벽을 따라 엇갈려 튀어나옴
+    //   중간층: 오른쪽 벽(y=0)을 따라 +x로, 꼭대기: 왼쪽 벽(x=0)을 따라 +y로 → 서로 가리지 않음
+    addObj({id:'towerA',name:'캣타워',slots:[{id:'mid',ax:2,ay:1,rx:32,ry:11,lift:29,on:1,jump:1,face:'left'},{id:'top',ax:1,ay:2,rx:11,ry:32,lift:52,on:1,jump:1,face:'right'}],
       affs:[{act:'perch',label:'캣타워 중간층 휴식',sp:C,slot:'mid',sat:{energy:25,comfort:35,curiosity:10},dur:[14,24],pose:'loaf'},{act:'perch',label:'캣타워 꼭대기에서 쉬기',sp:C,slot:'top',sat:{energy:30,comfort:40,curiosity:15},dur:[14,26],pose:'loaf'}],
-      parts:[{b:[8,8,44,44,0,3],d(){isoEll(27,27,22,0,'rgba(0,0,0,.12)');bx(8,8,44,44,0,3,'#f1e3d3','#dcc9b4','#cdb8a2');}},
-        {b:[16,16,24,24,3,48],d(){isoCyl(20,20,3.4,3,45,'#e9c6bc','#f4dcd4');const p=W(20,20,0);for(let h=8;h<46;h+=4)P(p[0]-3,p[1]-h,7,2,'#c75a4a');}},
-        {b:[36,36,44,44,3,26],d(){isoCyl(40,40,3.4,3,23,'#e9c6bc','#f4dcd4');const p=W(40,40,0);for(let h=8;h<25;h+=4)P(p[0]-3,p[1]-h,7,2,'#c75a4a');}},
-        {nb:1,b:[26,26,50,50,26,29],d(){bx(26,26,50,50,26,29,'#f1e3d3','#dcc9b4','#cdb8a2');}},
-        {nb:1,b:[6,6,34,34,48,52],d(){bx(6,6,34,34,48,52,'#f1e3d3','#dcc9b4','#cdb8a2');const q=W(34,14,48);P(q[0],q[1],1,8,'#8a8a8a');P(q[0]-1,q[1]+8,3,3,'#9fd4f2');}}]});
+      parts:[{b:[0,0,10,10,0,60],d(){isoEll(7,7,9,0,'rgba(0,0,0,.12)');bx(0,0,13,13,0,2,'#f1e3d3','#dcc9b4','#cdb8a2');
+          isoCyl(5,5,4.2,2,56,'#e9c6bc','#f4dcd4');const p=W(5,5,0);for(let h=6;h<56;h+=4)if(h<26||h>31)P(p[0]-3,p[1]-h,7,2,'#c75a4a');
+          isoCyl(5,5,4.8,58,2,'#dcc9b4','#f1e3d3');}},
+        {nb:1,b:[10,0,46,22,26,29],d(){bx(10,0,46,22,26,29,'#f1e3d3','#dcc9b4','#cdb8a2');}},
+        {nb:1,b:[0,10,22,46,48,52],d(){bx(0,10,22,46,48,52,'#f1e3d3','#dcc9b4','#cdb8a2');const q=W(22,40,48);P(q[0],q[1],1,10,'#8a8a8a');P(q[0]-1,q[1]+10,3,3,'#9fd4f2');}}]});
     // 캣타워 B (앞 오른쪽)
     addObj({id:'towerB',name:'캣타워',slots:[{id:'mid',ax:16,ay:13,rx:272,ry:214,lift:27,on:1,jump:1,face:'left'},{id:'top',ax:16,ay:12,rx:294,ry:214,lift:48,on:1,jump:1,face:'left'}],
       affs:[{act:'perch',label:'캣타워 중간층 휴식',sp:C,slot:'mid',sat:{energy:25,comfort:35},dur:[14,24],pose:'loaf'},{act:'perch',label:'캣타워 꼭대기에서 쉬기',sp:C,slot:'top',sat:{energy:30,comfort:40,curiosity:10},dur:[14,26],pose:'loaf'}],
@@ -579,9 +584,15 @@ cat:{label:'고양이',
     house('box1',96,176,7,10);house('box2',288,140,16,8);
     // 캣휠
     const wc=[256,46],wr=24;
-    addObj({id:'wheel',name:'캣휠',block:[14,2,4,2],slots:[{id:'f',ax:16,ay:4,rx:wc[0],ry:wc[1],lift:4,jump:1,face:'right'}],
+    /* ai-office: the runner is drawn clipped to the drum (inside both rims), so no paw pokes out
+       below the tread; while running it gallops (bounce + speed lines) and the tread spins against it */
+    addObj({id:'wheel',name:'캣휠',startPin:1,
+      clipAgent(){g.beginPath();const r=wr-1.4;for(let y=41.5;y<=50.5;y+=.75){for(let i=0;i<=36;i++){const an=i/36*Math.PI*2,p=W(wc[0]+Math.cos(an)*r,y,wr+4+Math.sin(an)*r);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]);}g.closePath();}g.clip();},
+      afterAgent(a){const z=(a.lift||0)-a.jumpY;g.strokeStyle='#6f8fb3';g.lineWidth=.7;
+        for(let i=0;i<3;i++){const ph=(T*3+i*.37)%1,len=4+ph*7,x0=wc[0]-5-ph*4,h=z+3+i*3.2;const p=W(x0,wc[1],h),q=W(x0-len,wc[1],h);g.globalAlpha=.75*(1-ph);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();}
+        g.globalAlpha=1;},block:[14,2,4,2],slots:[{id:'f',ax:16,ay:4,rx:wc[0],ry:wc[1],lift:5,jump:1,face:'right'}],
       affs:[{act:'wheel',label:'캣휠 달리기',sp:C,slot:'f',sat:{play:40,energy:-10},dur:[6,12],pose:'wheel'}],
-      parts:[{b:[wc[0]-wr-4,40,wc[0]+wr+4,42,0,52],d(o){const u=inUse(o,'f'),ang=u?T*4:0;bx(wc[0]-14,36,wc[0]+14,40,0,3,'#5c5853','#4a4642','#3a3632');bx(wc[0]-2,36,wc[0]+2,40,0,wr+4,'#5c5853','#4a4642','#3a3632');
+      parts:[{b:[wc[0]-wr-4,40,wc[0]+wr+4,42,0,52],d(o){const u=inUse(o,'f'),ang=u?-T*4.5:0;bx(wc[0]-14,36,wc[0]+14,40,0,3,'#5c5853','#4a4642','#3a3632');bx(wc[0]-2,36,wc[0]+2,40,0,wr+4,'#5c5853','#4a4642','#3a3632');
           const ring=(y,r,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();for(let i=0;i<=40;i++){const a=i/40*Math.PI*2,p=W(wc[0]+Math.cos(a)*r,y,wr+4+Math.sin(a)*r);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]);}g.stroke();};
           ring(41,wr,'#3f7cc0',2.4);for(let i=0;i<8;i++){const a=ang+i/8*Math.PI*2,p=W(wc[0],41,wr+4),q=W(wc[0]+Math.cos(a)*wr,41,wr+4+Math.sin(a)*wr);g.strokeStyle='#7fb3e0';g.lineWidth=.5;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();}
           for(let i=0;i<24;i++){const a=i/24*Math.PI*2+ang,p=W(wc[0]+Math.cos(a)*wr,41,wr+4+Math.sin(a)*wr),q=W(wc[0]+Math.cos(a)*wr,51,wr+4+Math.sin(a)*wr);g.strokeStyle='#a8cbe4';g.lineWidth=.7;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();}}},
@@ -645,7 +656,7 @@ cat:{label:'고양이',
 const DECAY={human:{energy:.45,fun:.6,work:.9,social:.45},dog:{energy:.5,play:1,social:.6,thirst:.5,hunger:.4,comfort:.3},cat:{energy:.55,play:.6,comfort:.6,thirst:.3,hunger:.35,curiosity:.7}};
 const SPEED={human:30,dog:42,cat:26};
 const FORCE={
-  human:{running:['work'],failed:['work'],queued:['coffee','snack','cooler','print','water','read','sit','bean']},
+  human:{running:['work'],failed:['work'],queued:['coffee','snack','cooler','print','water','read','sit']},
   dog:{running:['fetch','pit','tug','slide','tunnel','hop'],failed:['bed'],queued:['toy','sun','sofa','chew']},
   cat:{running:['chase','scratch','wheel','tunnel'],failed:['bed'],queued:['watch','perch','shelf']}};
 function addAgent(o){
@@ -706,6 +717,49 @@ function decide(a){
   const path=astar(t0.x,t0.y,ch.s.ax,ch.s.ay);
   if(!path){a.fail[ch.o.id]=T+8;a.state='idle';a.timer=.5;return;}
   ch.s.res=a;a.slot=ch.s;a.obj=ch.o;a.aff=ch.af;a.goal='use';a.path=path;a.state='walk';a.pose='walk';
+}
+/* ai-office: start already busy — sit each character straight into a free slot
+   (a different object each where possible) instead of standing mid-room.
+   Runs on the first frame, after the caller has posted terminal statuses. */
+function seedAgent(a){
+  a.seed=false;a.seedT=T;
+  const forced=isForced(a),C=[];
+  for(const o of OBJ){
+    refreshMovable(o);
+    if(o.st.carrier||o.st.moving)continue;
+    const taken=o.slots.some(x=>x.res);
+    for(const af of o.affs){
+      if(!af.sp.includes(a.sp)||af.special||af.pair)continue;
+      if(af.cond&&!af.cond())continue;
+      if(forced&&!forcedOk(a,o,af))continue;
+      const sl=slotOf(o,af.slot);if(sl.res)continue;
+      let sc=forced?100:0;
+      if(!forced){for(const k in af.sat){if(!(k in a.needs))continue;const v=af.sat[k],d=(100-a.needs[k])/100;sc+=v>0?v*(.25+d*d*1.8):v*.4;}}
+      if(o.id===a.home)sc+=6;
+      sc+=R(0,12)-(taken?200:0);
+      C.push({o,af,sl,sc});
+    }
+  }
+  if(!C.length)return;
+  C.sort((p,q)=>q.sc-p.sc);
+  const{o,af,sl}=C[0];
+  if(a.status==='waiting_input'){a.x=tc(sl.ax);a.y=tc(sl.ay);decide(a);return;}
+  seat(a,o,af,sl,true);
+}
+function seat(a,o,af,sl,shorten){
+  a.x=sl.rx;a.y=sl.ry;sl.res=a;a.slot=sl;a.obj=o;a.aff=af;a.goal='use';a.path=[];
+  startLoop(a);
+  if(shorten&&a.state==='loop'&&a.loopDur<900){a.timer=a.loopDur*R(.3,1);}
+}
+/* ai-office: objects marked startPin (the cat wheel) always start occupied:
+   a working character if one fits, else one without a terminal. Full first turn. */
+function seedPinned(){
+  for(const o of OBJ){if(!o.startPin)continue;
+    for(const af of o.affs){if(af.special||af.pair)continue;const sl=slotOf(o,af.slot);if(sl.res)continue;
+      const fits=AG.filter(a=>a.seed&&af.sp.includes(a.sp)&&a.status!=='waiting_input'&&forcedOk(a,o,af));
+      const a=fits.find(x=>x.status==='running')||fits.find(x=>!x.status);
+      if(!a)continue;
+      a.seed=false;a.seedT=T;seat(a,o,af,sl,false);}}
 }
 function wander(a,t0){
   const t=randomFreeNear(t0.x,t0.y,2,6),p=t&&astar(t0.x,t0.y,t.x,t.y);
@@ -793,6 +847,7 @@ function updateAgent(a,dt){
       a.timer-=dt;const af=a.aff;
       applySat(a,af.sat,dt/(a.loopDur<900?a.loopDur:20));
       if(af.special==='tunnel'||af.special==='hop'){const k=clamp(1-a.timer/a.loopDur,0,1);a.x=lerp(a.tun.fx,a.tun.tx,k);a.y=lerp(a.tun.fy,a.tun.ty,k);a.jumpY=a.tun.hop?-Math.sin(k*Math.PI)*18:0;if(a.timer<=0){a.jumpY=0;finish(a);a.bubble={t:1.4,txt:'♪'};}break;}
+      if(af.pose==='wheel')a.jumpY=a.sp==='cat'?-catRunLift(a):-Math.abs(Math.sin(a.animT*Math.PI*4))*2.4;
       if(a.obj&&a.obj.mark){a.mk=(a.mk||0)-dt;if(a.mk<=0){a.mk=.35;a.obj.mark(a.obj);}}
       if(af.special==='chase'){a.kick-=dt;if(a.kick<=0&&a.timer>.5)kickToy(a);}
       if(af.pair){const p=pairSlot(a.obj,a.slot).res;if(!p||p.state!=='loop')a.timer=Math.min(a.timer,0);if(af.emote&&Math.random()<dt*.3)a.bubble={t:1.2,txt:af.emote};}
@@ -813,7 +868,8 @@ function updateMovables(dt){
 
 /* ---------- 터미널 상태 ---------- */
 const STLBL={queued:'대기',running:'실행 중',waiting_input:'입력 필요',success:'완료',failed:'실패'};
-const STCOL={queued:'#8a7a6c',running:'#2f7d78',waiting_input:'#d08a1e',success:'#3a9a52',failed:'#c4473a'};
+/* ai-office: same meaning as the app's status dots — working amber, waiting red, done green */
+const STCOL={queued:'#8a7a6c',running:'#f59e0b',waiting_input:'#ef4444',success:'#10b981',failed:'#c4473a'};
 function setStatus(a,st,task){
   const prev=a.status;a.status=st||null;
   if(task)a.task=Object.assign(a.task||{},task);
@@ -821,7 +877,12 @@ function setStatus(a,st,task){
   if(a.home&&O[a.home])O[a.home].st.err=a.status==='failed';
   if(a.status==='success')a.cheer=true;
   if(a.status==='failed')a.bubble={t:4,txt:'✕',bad:1};
-  if(a.status!==prev)interrupt(a);
+  if(a.status===prev)return;
+  /* ai-office: statuses can arrive just after the start placement — re-seat
+     instead of making a character get up and walk on the first second */
+  if(a.seed)return;
+  if(a.seedT!=null&&T-a.seedT<1.5){a.seedT=null;release(a);a.hidden=false;a.lift=0;a.jumpY=0;a.state='idle';a.pose='stand';a.path=[];a.seed=true;return;}
+  interrupt(a);
 }
 function demoTick(a,dt){
   a.dT-=dt;
@@ -943,8 +1004,15 @@ function dogSel(a){const ps=a.pose,st=a.state,kind=a.c.kind||'point',fi=(n,fps)=
   return{key,nm,spr:arr[i],an:DOG3M[kind][key].anchor[i],nose:DOG3M[kind][key].nose,flip:a.dir>0};}
 const CAT3={"stand_f": [[".............KKK.", "............KBLBK", "............KDDDK", ".............KDDK", "...KK........KDTK", "..KMMKK......KDTK", "..KMmMMK....KBBTK", "..KMsMMMK...KBSDK", ".KBLsMMMKKKKKLSDK", ".KLLsMMMDKLLLKSDK", "KBssLLBBTKLLLSKK.", "KDEsELBBTKLBLSDK.", ".KBSESBDTKBBLSDK.", ".KNZBBDTKLBBSBDK.", ".KzZDDDTcBBBTDDK.", "..KKDDCCZBBDTDDK.", "...KccZZZBDTDDK..", "...KZZZZzDDTDDK..", "...KzZZzzDDKBDK..", "...KzzzzDKKLBDK..", "...KBzzBDKKLBK...", "....KTDBDKFFFK...", "...KFBKDDKfFDK...", "...KFFfBDKKKK....", "....KKFFfK.......", "......KKK........"], ["............KK...", "...........KsLK..", "...........KBBBK.", "...........KTDDK.", "............KDDK.", "...KK.......KDBTK", "..KMMKK.....KBBTK", "..KMmMMK....KBBTK", "..KMsMMMK...KBSDK", ".KBLsMMMKKKKKLSK.", ".KLLsMMMDKLLLKSK.", "KBssLLBBTKLLLSKK.", "KDEsELBBTKLBLSDK.", ".KBSESBDTKBBBSDK.", ".KNZBBDTKLBBSBDK.", ".KzZDDDTcBBBTDDK.", "..KKDDCCZBBDTDDK.", "...KccZZZBDTDDK..", "...KZZZZzDDTDDK..", "...KzZZzzDDKBDK..", "...KzzzzDKKLBDK..", "...KBzzBDKKLLK...", "....KTDBDKFFFK...", "...KFBKDDKfFDK...", "...KFFfBDKKKK....", "....KKFFfK.......", "......KKK........"], ["...........KKK..", "..........KLSBK.", "..........KTDBK.", "...........KTBDK", "...........KDBDK", "...KK.......KBBK", "..KMMKK.....KBBK", "..KMmMMK....KBBK", "..KMsMMMK...KBSK", ".KBLsMMMKKKKKLSK", ".KLLsMMMDKLLLKSK", "KBssLLBBTKLLLSKK", "KDEsELBBTKLBLSDK", ".KBSESBDTKBBLSDK", ".KNZBBDTKLBBSBDK", ".KzZDDDTcBBBTDDK", "..KKDDCCZBBDTDDK", "...KccZZZBDTDDK.", "...KZZZZzDDTDDK.", "...KzZZzzDDKBDK.", "...KzzzzDKKLBDK.", "...KBzzBDKKLLK..", "....KTDBDKFFFK..", "...KFBKDDKfFDK..", "...KFFfBDKKKK...", "....KKFFfK......", "......KKK......."]], "stand_b": [[".....KK.........", "...KKMMK........", "..KMMKMmK.......", "..KMMKMMK.......", ".KKMMsLBK..KK...", ".KLMMsLBK.KLLK..", "KBLLLsLSDKKBLLK.", "KBBLsBBBDK.KLBK.", ".KBBSBBBDK.KBBTK", ".KDBSBBDKK.KBBSK", ".KTTDDCLsBKKKSBK", "..KKCCLLsLLBKSDK", "...KZsLLsLLLKSDK", "...KZBLsLLLLSDDK", "...KZBBssLLLSBDK", "...KZBBSBBLBSDDK", "...KzDSBBBBSBDKK", "...KBBTDDBBSBDDK", "...KBBKDDDBTDDK.", "...KDSDKKBTDDDK.", "...KFSTBKBSDKKK.", "...KFSDBKBSDDK..", "....KDDKFSDKDK..", ".....KKKFSDKK...", "........KTKK....", ".........K......"], [".....KK..........", "...KKMMK.........", "..KMMKMmK........", "..KMMKMMK...KK...", ".KKMMsLBK..KLLK..", ".KLMMsLBK..KBLK..", "KBLLLsLSDK.KBLBK.", "KBBLsBBBDK..KBSK.", ".KBBSBBBDK..KBSK.", ".KDBSBBDKK..KBSDK", ".KTTDDCLsBKKKTBDK", "..KKCCLLsLLBKSBDK", "...KZsLLsLLLKSBDK", "...KZBLsLLLLSBBK.", "...KZBBssLLLSBBK.", "...KZBBSBBLBSBDK.", "...KzDSBBBBSBDKK.", "...KBzTDDBBSBDDK.", "...KBBKDDDBTDDK..", "...KDSDKKBTDDDK..", "...KFSTBKBSDKKK..", "...KFSDBKBSDDK...", "....KDDKFSDKDK...", ".....KKKFTDKK....", "........KTKK.....", ".........K......."], [".....KK..........", "...KKMMK.........", "..KMMKMmK........", "..KMMKMMK....KK..", ".KKMMsLBK...KLLK.", ".KLMMsLBK...KBLSK", "KBLLLsLSDK..KBBSK", "KBBLsBBBDK...KSBK", ".KBBSBBBDK...KsBK", ".KDBSBBDKK...KsBK", ".KTTDDCLsBKKKKBBK", "..KKCCLLsLLLKSBBK", "...KZsLLsLLLKSBDK", "...KZBLsLLLLsBBDK", "...KZBBssLLLSBDDK", "...KZBBSBBLBSDDK.", "...KzDSBBBBSBDDK.", "...KBBTDDBBSBDDK.", "...KBBKDDDBTDDK..", "...KDSDKKBTDDDK..", "...KFSTBKBSDKKK..", "...KFSDBKBSDDK...", "....KDDKFSDKDK...", ".....KKKFSDKK....", "........KTKK.....", ".........K......."]], "walk_f": [["...........KKK..", "..........KLSBK.", "..........KTDBK.", "...........KTBDK", "...........KDBBK", "...KK.......KBBK", "..KMMKK.....KBBK", "..KMmMMK....KBBK", "..KMsMMMK...KBSK", ".KBLsMMMKKKKKBSK", ".KLLsMMMDKLLLKSK", "KBssLLBBTKLLLSKK", "KDEsELBBTKLBLSDK", ".KBSESBDTKBBBSDK", ".KNZBBDTKLBBSBDK", ".KzZDDDTcBBBTDDK", "..KKDDCCZBBDTDDK", "...KccZZZBDTDDK.", "...KZZZZzDDTBDK.", "...KzZZzzDDSBK..", "...KzzzzDKsLBK..", "...KBzzzDDFBDK..", "...KBSKDDDFFK...", "..KFSDKKDTKK....", "..KFFDK.KKK.....", "...KfK..........", "....K..........."], ["............KKK..", "...........KSLBK.", "...........KLBBK.", "............KDDK.", "....K.......KDDDK", "...KMKK.....KDBTK", "..KMMMMK....KBBTK", "..KMmMMmK...KBBTK", "..KLsMMMK..KKBSDK", ".KLLsMMMKKKBKLSK.", ".KLLsLMBDKLLLBSK.", "KBEsELLBTKLLLSKK.", "KDBsELBBTKLBLSDK.", ".KNSBSBDTKBBLSDK.", ".KNZBBDTKLBBSBDK.", ".KzZzDDCZBBBTDDK.", "..KKKcccZBBDTDK..", "...KZZZZZDDTDDK..", "...KZZZZzzDTBDK..", "...KzZZzzDDKBDK..", "...KzzzzDKKLBK...", "...KBKzBDKFFBK...", "...KBSKBDKFfDK...", "...KFBKDDKffK....", "...KFFKFFKKK.....", "....KKKffK.......", ".......KK........"], [".............KKK.", "............KBBDK", "............KDDDK", ".............KDDK", "...KK........KDTK", "..KMMKK......KDTK", "..KMmMMK....KBBSK", "..KMsMMMK...KBSDK", ".KBLsMMMKKKKKLSDK", ".KLLsMMMDKLLLKsDK", "KBssLLBBTKLLLSKK.", "KDEsELBBTKLBLSDK.", ".KBSESBDTKBBBSDK.", ".KNZBBDTKLBBSBDK.", ".KzZDDDTcBBBTDDK.", "..KKDDCCZBBDTDDK.", "...KccZZZBDTDDK..", "...KZZZZzDDTDDK..", "...KzZZzzDDKDDK..", "...KzzzzDKKKLBK..", "....KzSBDKKFFDK..", ".....KBBKKKFFK...", ".....KBDK..KK....", "....KFBBK........", "....KFFDK........", ".....KfK.........", "......K.........."], ["............KKK..", "...........KSLBK.", "...........KLBBK.", "............KDDK.", "....K.......KDDDK", "...KMKK.....KDBTK", "..KMMMMK....KBBTK", "..KMmMMmK...KBBTK", "..KLsMMMK..KKBSDK", ".KLLsMMMKKKBKLSK.", ".KLLsLMBDKLLLBSK.", "KBEsELLBTKLLLSKK.", "KDBsELBBTKLBLSDK.", ".KNSBSBDTKBBLSDK.", ".KNZBBDTKLBBSBDK.", ".KzZzDDCZBBBTDDK.", "..KKKcccZBBDTDK..", "...KZZZZZDDTDDK..", "...KZZZZzzDTBDK..", "...KzZZzzDDKBDK..", "...KzzzzDKKBLDK..", "....KKSBDKKLLK...", "....KKBBDKfFFK...", "....KKDBDKKKK....", ".....KFBDK.......", ".....KFFDK.......", "......KKK........"]], "walk_b": [[".....KK..........", "...KKMMK.........", "..KMMKMmK........", "..KMMKMMK....KK..", ".KKMMsLBK...KLBK.", ".KLMMsLBK...KLLK.", "KBLLLsLSDK..KBBSK", "KBBLsLBBDK..KDSBK", ".KBBSBBBDK...KsBK", ".KDBSBBDKK...KSBK", ".KTTDDCLsBKKKKBBK", "..KKCCLLsLLLKSBDK", "...KZsLLsLLLKSBDK", "...KZBLsLLLLsBBDK", "...KZBBssLLLSBBDK", "...KZBBSBBLBSDDK.", "...KzDSBBBBSBDKK.", "...KDBTDDBBSBDDK.", "....KBSDDDBTDDK..", "....KSBKKDTDDDK..", "....KKsLBDTDKBK..", ".....KFFBDTKDDK..", "......KfDTKFDDK..", ".......KKK.KDK...", "............K...."], ["....KKK..........", "...KMMMK.........", "..KMMKMMK........", "..KMMLMmK...KK...", ".KLMMsBBK..KLBK..", ".KLMmsLBKK.KBLBK.", "KDLLLsLSDK.KDLBK.", "KBBLsLBBDK..KBSK.", ".KBBSBBBDK..KBSK.", ".KDBSBDDKKK.KBSDK", "..KTDCLLsBKKKSBDK", "...KCCLLsBLLKSBDK", "...KZsLLsLLLKSBDK", "...KZBLsLLLLSBBK.", "...KZBBsSLLLSBDK.", "...KZBBSBBLLSDDK.", "...KzDSBBBBSBDDK.", "...KDBTDDBBSBDDK.", "...KDBKDDDDTDDK..", "....KSBKKBTDDKK..", "....KSSKKBTKKDK..", "....KSBKKBTKDK...", "....KDBKFSDKDK...", ".....KKKDTKKK....", "........KK......."], [".....KK.........", "...KKMMK........", "..KMMKMmK.......", "..KMMKMMK.......", ".KKMMsLBK..KKK..", ".KLMMsLBK.KLLDK.", "KBLLLsLSDK.KLLK.", "KBBLsLBBDK.KBBK.", ".KBBSBBBDK.KDBTK", ".KDBSBBDKK..KBSK", ".KTTDDCLSBKKKSBK", "..KKCCLLsLLBKSBK", "...KZsLLsLLLKSDK", "...KZBLsLLLLSBDK", "...KZBBssLLLSBDK", "...KZBBSBBLBSDDK", "...KzDSBBBBSBDKK", "...KBzTDDBBSBDDK", "...KBDKDDDBTDDK.", "...KDTKKKBTDDDK.", "..KFDTKKKBSBKK..", "..KfDTK.KBSBK...", "...KKK..KSDDK...", "........KSDK....", "........KTDK....", ".........KK....."], ["....KKK..........", "...KMMMK.........", "..KMMKMMK........", "..KMMLMmK...KK...", ".KLMMsBBK..KLBK..", ".KLMMsLBKK.KBLBK.", "KDLLLsLSDK.KDLBK.", "KBBLsLBBDK..KBSK.", ".KBBSBBBDK..KBSK.", ".KDBSBDDKKK.KBSDK", "..KTDCLLsLKKKSBDK", "...KCCLLsBLLKSBDK", "...KZsLLsLLLKSBDK", "...KZBLsLLLLSBBK.", "...KZBBsSLLLSBDK.", "...KZBBSBBLLSDDK.", "...KzDSBBBBSBDDK.", "...KBzTDDBBSBDDK.", "...KBDKDDDDTDDK..", "...KBTDKKBTDDKK..", "...KBSKBKBSDKDK..", "...KFTKDKDTDKK...", "....KDKKFSDKK....", ".....K.KfTDK.....", "........KKK......"]], "sit_f": [["....KK.......", "...KMKKK.....", "..KMMMMMK....", "..KsLMMMK....", ".KLsLMMMK....", "KBLsLsLMK....", "KBELELLSKK...", "KZNLEBBSKLK..", "KZZZBBBTKLBK.", "KzZZBBTDKBBK.", ".KDDDDTKKBBK.", ".KKTDDZZKBBK.", ".KZZZZZZLBTK.", ".KzZZZZzBBTK.", ".KKzZzzzBBTKK", "..KzzDDzBTBBK", "..KBsDDBBTBDK", "..KBsBDBDTBDK", "..KSBBBBTBBDK", "..KSSBBDSBDDK", ".KKSBBDDSDDK.", ".KSKDDDTKKK..", ".KTDKKKKKK...", "..KK........."], ["....KK.......", "...KMKKK.....", "..KMMMMMK....", "..KsLMMMK....", ".KLsLMMMK....", "KBLsLsLMK....", "KBELELLSKK...", "KZNLEBBSKLK..", "KZZZBBBTKLBK.", "KzZZBBTDKBBK.", ".KDDDDTKKBBK.", ".KKTDDZZKBBK.", ".KZZZZZZLBTK.", ".KzZZZZzBBTK.", ".KKzZzzzBBTKK", "..KzzDDzBTBBK", "..KBsDDBBTBDK", "..KBsBDBDTBDK", "..KSBBBBTBBDK", "..KSSBBDSBDDK", ".KKSBBDDSDDK.", ".KSKDDDTKKK..", ".KTDKKKKKK...", "..KK........."], ["....KK.......", "...KMKKK.....", "..KMMMMMK....", "..KsLMMMK....", ".KLsLMMMK....", "KBLsLsLMK....", "KBELELLSKK...", "KZNLEBBSKLK..", "KZZZBBBTKLBK.", "KzZZBBTDKBBK.", ".KDDDDTKKBBK.", ".KKTDDZZKBBK.", ".KZZZZZZLBTK.", ".KzZZZZzBBTK.", ".KKzZzzzBBTKK", "..KzzDDzBTBBK", "..KBsDDBBTBDK", "..KBsBDBDTBDK", "..KSBBBBTBBDK", "..KSSBBDSBDDK", ".KKSBBDDSDDK.", ".KSKDDDTKKK..", ".KTDKKKKKK...", "..KK........."]], "sit_b": [[".....KK.......", "...KKMMK......", "..KMMKMMK.....", "..KMMMMMK.....", ".KLMMMLmK.....", "KBsMMMLBK.....", "KBLsMmBBK.....", "KBBSmSBDK.....", "KDSBBBDTK.....", "KDTBBDDCK.....", ".KTDCCCCKK....", ".KZZCCSLLLK...", ".KZZBBsLLLBK..", ".KZZZLsLLLBK..", ".KzZZsLBLBTK..", ".KDzBSSBBBTK..", "..KBBSBBBDTK..", "..KBSBBBDTDK..", "..KBSBBDLsBDK.", "..KBSDLLLsBBK.", "..KTDBLLsBBDK.", "..KTSBBBSBBDK.", "...KDBBBSBBDK.", "....KDDTDDDBSK", ".....KKTDDDBSK", ".......KKKTDTK", "..........KKK."], [".....KK.......", "...KKMMK......", "..KMMKMMK.....", "..KMMMMMK.....", ".KLMMMLmK.....", "KBsMMMLBK.....", "KBLsMmBBK.....", "KBBSmSBDK.....", "KDSBBBDTK.....", "KDTBBDDCK.....", ".KTDCCCCKK....", ".KZZCCSLLLK...", ".KZZBBsLLLBK..", ".KZZZLsLLLBK..", ".KzZZsLBLBTK..", ".KDzBSSBBBTK..", "..KBBSBBBDTK..", "..KBSBBBDTDK..", "..KBSBBDLsBDK.", "..KBSDLLLsBBK.", "..KTDBLLsBBDK.", "..KTSBBBSBBDK.", "...KDBBBSBBDK.", "....KDDTDDDBSK", ".....KKTDDDBSK", ".......KKKTDTK", "..........KKK."], [".....KK.......", "...KKMMK......", "..KMMKMMK.....", "..KMMMMMK.....", ".KLMMMLmK.....", "KBsMMMLBK.....", "KBLsMmBBK.....", "KBBSmSBDK.....", "KDSBBBDTK.....", "KDTBBDDCK.....", ".KTDCCCCKK....", ".KZZCCSLLLK...", ".KZZBBsLLLBK..", ".KZZZLsLLLBK..", ".KzZZsLBLBTK..", ".KDzBSSBBBTK..", "..KBBSBBBDTK..", "..KBSBBBDTDK..", "..KBSBBDLsBDK.", "..KBSDLLLsBBK.", "..KTDBLLsBBDK.", "..KTSBBBSBBDK.", "...KDBBBSBBDK.", "....KDDTDDDBSK", ".....KKTDDDBSK", ".......KKKTDTK", "..........KKK."]], "loaf_f": [["....K...........", "...KMKK.........", "..KMMMMK........", "..KMmMMMK.......", "..KLLMMMKKKKK...", ".KsLLMMMKKLLSK..", ".KsLLLLSDKLLsBK.", "KSELELsBDKLSLBDK", "KTBLEBSBDKBSLBDK", ".KNSBBSDDLBSBBTK", ".KZZBSDDKBSBBBDK", "..KzDTTDZBSDDDDK", "...KKKcZZBTDDDK.", "..KLZZZZzTDDDDK.", "..KBZLLzzTDDKK..", "..KBzBLBzKKK....", "...KKBDDKK......", ".....KKK........"]], "sleep_f": [["...KK...........", "..KMKK....KKK...", "..KKMK...KBBSK..", "..KMMKKKKKLLsBK.", ".KKMMLSBKLLsLBK.", ".KLMMLsBKLLSLBDK", ".KLMMLsBDLBSBBTK", ".KBLmsBBDBSBBBDK", ".KBBBSSBDBSBDDDK", "KZDKKSBDZBSDDDK.", ".KZDTDDDZTDDDDK.", ".KzzTDDZzzDDDK..", "..KLKLLBzTKKK...", "..KTKBBDTK......", "...K.KKKK......."], ["...KK...........", "..KMKK....KKK...", "..KKMKK..KLLSK..", "..KMMLBKKBLLsBK.", ".KKMMLSBKLLsBBK.", ".KLMMLsBKLLSLBDK", ".KLmmLSBDLBSBBTK", ".KBLLSBBDBSBBBDK", ".KBBBSSDDBSBDDDK", "KZDKKSDDZBSDDDK.", ".KZDTDDDzTDDDDK.", "..KzKKZZzTDDKK..", "..KBzLBBzKKK....", "...KKBBDKK......", ".....KKKK......."]], "sprawl_f": [["...KK.............", "..KMKK............", "..KMMMK..KKKKK.KK.", "..KKMMmKKLLLSDKKLK", ".KLLMMmBKLLsLBKKSK", ".KLLmMmBKLLSLBDKKK", "KTLsLmsBDKBSLBTKKK", "KDBLLsBBDKSBBBDKK.", "KZBKKSSBDBSBDDDKFK", "KNDDBSDDZBSDDDDSDK", "KzZDTDDDZTDDDDTKK.", ".KKKTDZZzTDDDKK...", "KFFBKLLzzTDKK.....", "KFFKFLLBTKK.......", ".KKFFBDKK.........", "..KFFKK...........", "...KK............."]], "drink_f": [[".................KK.", "................KLLK", "................KLLK", "................KLBK", "...............KLBBK", "...............KLBDK", "...........KKKKLLBK.", "..........KLBBKLBDK.", "........KKKLLLSKDK..", "..KKKKKKKLLBLsBKDK..", ".KMMLLBLssLBBsBDK...", "KMMsMMLBsDLBBsBDK...", "KMMLMMLSKBBBSBBDK...", "KmKMMMBSDZBBSDDDK...", "KmKMMMBSDZBBTDDK....", ".KKMMmSBDZDTDDDK....", ".KDBBESTDzzTDDK.....", "..KDDETDzzDTDK......", "..KZDTDKzDKKK.......", "...KzzKBBDK.........", "....KKKBBDK.........", "......KKDTK.........", "........KK.........."], ["..................KK.", ".................KLLK", ".................KLLK", ".................KLBK", "................KLBBK", "................KLBDK", "............KKKKLLBK.", "...........KLBBKLBDK.", ".........KKKLLLSKDK..", "....KKKKKKLLLLsBKDK..", "...KSLBBLssLBBsBDK...", "..KMsLLLBsDLBBsBDK...", ".KMMLMMLSKBBBSBBDK...", "KMMKMMMBSDZBBSDDDK...", "KMMKMMMBSDZBBTDDK....", ".KKKMMmSBDZDTDDDK....", "..KDBmESTDzzTDDK.....", "...KDKETDzzDTDK......", "...KDDTDKzDKKK.......", "....KzzKBBDK.........", ".....KKKBBDK.........", ".......KKDTK.........", ".........KK.........."]], "pounce_f": [["...............K.", "..............KLK", ".............KBsK", ".............KLsK", ".............KLsK", "...KK........KsBK", "..KMMKK.....KLsBK", "..KMMMMK.KKKKLsDK", ".KmMKMMKKBLLBKBK.", ".KMsLMMmKLLLLSKK.", ".KLsLMMmKLLLLSK..", "KBsLLLMSKBBLsBDK.", "KBsLELLSTKBBSBDK.", "KBSBEBBSDBBBSBDK.", "KZNBBBSDKBBSBDK..", ".KZZDDTDBBBSDDK..", ".KzzDDTCBDDTDDK..", "..KKKcCDZDTDDK...", "...KDZZZZzTDDK...", "...KZZZZzzKKK....", "...KzzZzzK.......", "...KSzzBBK.......", "...KTDBBDK.......", "....KKDBTK.......", "......KKK........"], ["....KK...............", "...KMMKK.............", "...KMmMMK.........KK.", "..KMMKMMMK.......KSDK", "..KLsLMMMK......KBBK.", ".KBLsLLMmK......KLBK.", ".KELELLBmKKKK..KLLBK.", ".KSsELBBTKLLBKKLLBK..", ".KNsBBBBTKLLBTKLBDK..", ".KZZBSBDTKLBBSKLTK...", ".KPzDDDTKLBBSBDDK....", "..KDDDDCZzBBSBDK.....", "...KKZZZZzBBTBDK.....", "...KZZZZZzBTDDDK.....", "..KLZZZZzDDTDDK......", ".KLsZzzzzDDTDDK......", ".KLBDSBBDDFBDK.......", "KFFBKTSBDfTDDK.......", "KFFK.KBBKKTDK........", ".KK..KDDK.KK.........", ".....KFFDK...........", ".....KfDK............", "......KK............."]], "scratch_f": [[".......K.........", "......KMK........", ".....KMMMK.......", ".....KMKMMK......", "....KmLsMMmK.....", "....KLsLMMmK.....", "...KBLsLLMDK.....", "...KELsELBBK.....", "...KZsLEBBTK.....", "...KNZBBBBTKK....", "...KzZZSDDKBK....", "..KKKDDDDTcBDKKK.", ".KBLSZZZZZZBDKSLK", "KFFfSKBLZZzBDKsBK", ".KffKLLBSzzBDKLBK", "..KfFFBBTzBBDKBBK", "..KFFFDKzBBDKKBDK", "...KKKKSBBBDKKBK.", "....KBBSSBBDSKDK.", "....KBBSBBDBSDK..", "....KBSBBBDSDDK..", "....KKSBBDDSDK...", "...KFFSBDDBTDK...", "...KFFDFBBTDK....", "...KfKFFFBKK.....", "....KKffDDK......", "......KKKK......."], [".......K.........", "......KMK........", ".....KMMMK.......", ".....KMKMMK......", "....KmLsMMmK.....", "....KLsLMMmK.....", "...KBLsLLMDK.....", "...KELsELBBK.....", "...KZsLEBBTK.....", "...KNZBBBBTKK....", "...KzZBSDDKBK....", "...KKDDDDTcBDKKK.", "..KLsZZZZZZBDKSLK", ".KFLKKBLZZzBDKsLK", "KFFFFFBBSzzBDKLBK", ".KfFFfDBTzBBDKBBK", "..KKDTKKzBBDKKBDK", "....KKBSBBBDKKBK.", "....KBBSSBBDSKDK.", "....KBBSBBDBSDK..", "....KBSBBBDSDDK..", "....KKSBBDBSDK...", "...KFFSBDDBTDK...", "...KFFDFBBTDK....", "...KfKFFFBKK.....", "....KKffDDK......", "......KKKK......."]], "scratch_b": [["........K........", "......KKMK.......", ".....KMMMMK......", ".....KMMKMK......", "....KmMMLBmK.....", "...KBmMMLsBK.....", "...KBLMMLBBK.....", "...KBLsBBBDK.....", "...KBBSBBBDK.....", "..KKTSBBBDCK.....", ".KFKKTDDDCSK.....", "KFLLLZCCCLsBK....", ".KBBsZZCLsLBK....", "..KDSZZBLsSBDK...", "...KTZZBBSBBDK...", "....KzZBSBBDDK...", ".....KBBSBBDDK...", "....KKBBSBBDK....", "....KBBSBBDDTKKK.", "....KBBSSDDLSKBLK", "....KDBSLLLLSKBBK", "....KKTBLLLSBKBDK", "...KFLTBBBBSLBBDK", "...KFBSDBBBSBBTK.", "....KSBDDDTBBDDK.", ".....KTDDDTDDKK..", "......KKKKKKK...."], ["........K........", "......KKMK.......", ".....KMMMMK......", ".....KMMKMK......", "....KmMMLBmK.....", "...KBmMMLsBK.....", "...KBLMMLBBK.....", "...KBLsBBBDK.....", "...KBBSBBBDK.....", ".KKKTSBBBDCK.....", "KFLBKTDDDCSK.....", ".KLLLZCCCLsBK....", ".KDBsZZCLsLBK....", "..KKSZZBLssBDK...", "...KTZZBBSBBDK...", "....KzZBSBBDDK...", ".....KBBSBBDDK...", "....KKBBSBBDK....", "....KBBSBBDDTKKK.", "....KBBSSDDLSKBLK", "....KDBSLLLLSKBBK", "....KKTBLLLSBKBDK", "...KFLTBBBBSLBBDK", "...KFBSDBBBSBBTK.", "....KSBDDDTBBDDK.", ".....KTDDDTDDKK..", "......KKKKKKK...."]]};
 const CAT3M={"stand_f": {"nose3": [7.050000000000001, 0.0, 7.5], "anchor": [[9, 22], [9, 23], [9, 23]], "nose": [-7, -9]}, "stand_b": {"nose3": [7.050000000000001, 0.0, 7.5], "anchor": [[9, 22], [9, 22], [9, 22]], "nose": null}, "walk_f": {"nose3": [7.050000000000001, 0.0, 7.5], "anchor": [[9, 23], [9, 23], [9, 22], [9, 23]], "nose": [-7, -9]}, "walk_b": {"nose3": [7.050000000000001, 0.0, 7.5], "anchor": [[9, 22], [9, 22], [9, 22], [9, 22]], "nose": null}, "sit_f": {"nose3": [5.255165844542388, 0.0, 9.746754465923855], "anchor": [[7, 21], [7, 21], [7, 21]], "nose": [-5, -14]}, "sit_b": {"nose3": [5.255165844542388, 0.0, 9.746754465923855], "anchor": [[7, 23], [7, 23], [7, 23]], "nose": null}, "loaf_f": {"nose3": [7.0766944046455, 0.0, 4.1665568880028845], "anchor": [[9, 13]], "nose": [-7, -4]}, "sleep_f": {"nose3": [6.225806298097711, 1.2491012934307282, 1.287162493664169], "anchor": [[9, 10], [9, 10]], "nose": null}, "sprawl_f": {"nose3": [6.805258989106653, 0.7440337950300856, 1.9814996422565905], "anchor": [[9, 10]], "nose": [-8, -1]}, "drink_f": {"nose3": [6.495212716627412, 0.0, 1.2539809679118181], "anchor": [[10, 18], [11, 18]], "nose": null}, "pounce_f": {"nose3": [7.180837746724847, 0.0, 5.194755641221792], "anchor": [[9, 20], [9, 19]], "nose": [-7, -6]}, "scratch_f": {"nose3": [4.389342545989265, 0.0, 11.781226357136136], "anchor": [[9, 26], [9, 26]], "nose": [-5, -17]}, "scratch_b": {"nose3": [4.389342545989265, 0.0, 11.781226357136136], "anchor": [[9, 27], [9, 27]], "nose": null}};
+/* ai-office: gallop on the wheel — gather (crouch) → stretch in the air (leap) → land, with the
+   body rising on the leap (catRunLift) */
+const CAT_RUN=[['pounce_f',0],['pounce_f',1],['walk_f',2]],CAT_RUN_FPS=7;
+/* ai-office: smooth rise/fall over one stride (peaks on the leap frame) instead of a per-frame step */
+const catRunLift=a=>{const ph=(a.animT*CAT_RUN_FPS/CAT_RUN.length)%1,s=Math.sin(Math.PI*ph);return 3.4*s*s;};
+const catRunFrame=a=>Math.floor(a.animT*CAT_RUN_FPS)%CAT_RUN.length;
 function catSel(a){const ps=a.pose,st=a.state,sl=a.slot,live=st==='loop'||st==='wait';let nm='sit',v='f',fps=1.5;
-  if(ps==='walk'||ps==='wheel'){nm='walk';fps=ps==='wheel'?12:7;v=a.up?'b':'f';}
+  if(ps==='wheel'&&st==='loop'){const[k,j]=CAT_RUN[catRunFrame(a)];return{key:k,nm:'run',spr:CAT3[k][j],an:CAT3M[k].anchor[j],flip:a.dir>0};}
+  if(ps==='walk'||ps==='wheel'){nm='walk';fps=ps==='wheel'?8:7;v=a.up?'b':'f';}
   else if(st==='enter'||st==='exit'){nm='stand';fps=2;}
   else if(ps==='sleep'){nm='sleep';fps=1.2;}else if(ps==='loaf')nm='loaf';else if(ps==='sprawl')nm='sprawl';
   else if(ps==='drink'){nm='drink';fps=3;}else if(ps==='pounce'){nm='pounce';fps=3;}
@@ -972,7 +1040,7 @@ function spriteKey(a){if(a.sp==='dog')return dogKey(a)[1];if(a.sp==='cat')return
   if(ps==='chat')return Math.floor(a.animT*2.5)%3===0?H.wave:H.stand;if(ps==='read')return H.hold;
   if(a.slot&&a.slot.back&&(st==='loop'||st==='enter'||st==='wait'))return H.back;return H.stand;}
 
-function catKey(a){const ps=a.pose,f=Math.floor(a.animT*(ps==='wheel'?10:6))%2;
+function catKey(a){const ps=a.pose,f=Math.floor(a.animT*(ps==='wheel'?5:6))%2;
   if(ps==='walk'||ps==='wheel')return f?'walkA':'walkB';if(ps==='sleep')return'sleep';if(ps==='loaf')return'loaf';if(ps==='sprawl')return'sprawl';
   if(ps==='drink')return'crouch';if(ps==='pounce')return Math.floor(a.animT*4)%2?'swat':'crouch';if(ps==='scratch')return'scratch';if(ps==='watch')return'back';return'sit';}
 function drawSprite(spr,pal,x,y,dir,blink,bob){
@@ -1017,7 +1085,7 @@ function drawWorld(){
   for(const o of OBJ){if(o.wall||o.floor)continue;for(const p of o.parts){const b=boxOf(p,o);if(!b)continue;
     it.push({x0:b[0],y0:b[1],x1:b[2],y1:b[3],z0:b[4]||0,z1:b[5]==null?60:b[5],f:()=>p.d(o),aft:p.aft?(a=>p.aft(a,o)):null,bef:p.bef?(a=>p.bef(a,o)):null});}}
   for(const a of AG){if(a.hidden)continue;const z0=a.lift||0,sp=spriteKey(a),h=sp.length*CUNIT,hw=sp[0].length*CUNIT/2+1,q=PJ(a.x,a.y),fy=q.y-z0+a.jumpY;
-    it.push({x0:a.x-3.5,y0:a.y-3.5,x1:a.x+3.5,y1:a.y+3.5,z0,z1:z0+h,sx0:q.x-ISO.ox-hw,sx1:q.x-ISO.ox+hw,sy0:fy-ISO.oy-h-1,sy1:fy-ISO.oy+1,ag:a,f:()=>{const x0=a.x,y0=a.y,p=PJ(a.x,a.y);a.x=p.x;a.y=p.y-(a.lift||0);drawAgent(a);a.x=x0;a.y=y0;}});}
+    it.push({x0:a.x-3.5,y0:a.y-3.5,x1:a.x+3.5,y1:a.y+3.5,z0,z1:z0+h,sx0:q.x-ISO.ox-hw,sx1:q.x-ISO.ox+hw,sy0:fy-ISO.oy-h-1,sy1:fy-ISO.oy+1,ag:a,f:()=>{const x0=a.x,y0=a.y,p=PJ(a.x,a.y),run=a.state==='loop'&&a.obj&&a.obj.clipAgent;if(run){g.save();a.obj.clipAgent(a);}a.x=p.x;a.y=p.y-(a.lift||0);drawAgent(a);a.x=x0;a.y=y0;if(run){a.obj.afterAgent(a);g.restore();}}});}
   for(const x of isoSort(it))x.f();
   if(isNight()){
     g.fillStyle='rgba(16,22,58,.45)';g.fillRect(-LW,-LH,LW*3,LH*3);
@@ -1037,7 +1105,7 @@ function resize(){
   const w=cv.clientWidth||1280,h=cv.clientHeight||720;
   if(w===cw&&h===ch&&cv.width===Math.round(w*dpr))return;cw=w;ch=h;
   cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
-  sc=fitRoom?Math.min(cv.width/(LW*.7),cv.height/(LH*.84)):(fitCover?Math.max:Math.min)(cv.width/LW,cv.height/LH);
+  sc=fitRoom?Math.min(cv.width/(LW*.66),cv.height/(LH*.8)):(fitCover?Math.max:Math.min)(cv.width/LW,cv.height/LH);
   ox=(cv.width-LW*sc)/2;oy=(cv.height-LH*sc)/2;
 }
 const SX=x=>ox+x*sc,SY=y=>oy+y*sc;
@@ -1045,50 +1113,62 @@ function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h
 const U=()=>Math.max(1,cv.height/720)*dpr/dpr;
 /* ai-office: overlay size follows the room's scale (not the canvas height), so a
    narrow panel that shrinks the room shrinks the tags too; never below ~9px */
-const KS=()=>Math.max(.85*dpr,Math.min(1.5*dpr,sc*LH*.84/720*.88));
-function bubble(lx,ly,txt,bg,fg){
-  const k=KS(),fs=Math.round(13*k);ctx.font=`600 ${fs}px 'IBM Plex Sans KR',system-ui,sans-serif`;
-  const w=Math.max(fs*1.7,ctx.measureText(txt).width+fs*1),h=fs*1.7,x=SX(lx)-w/2,y=SY(ly)-h;
-  ctx.save();ctx.shadowColor='rgba(0,0,0,.25)';ctx.shadowBlur=6*k;ctx.shadowOffsetY=2*k;
-  ctx.fillStyle=bg;rr(x,y,w,h,h/2);ctx.fill();ctx.restore();
-  ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(SX(lx)-4*k,y+h-1);ctx.lineTo(SX(lx),y+h+5*k);ctx.lineTo(SX(lx)+4*k,y+h-1);ctx.fill();
-  ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,SX(lx),y+h/2+k*.5);
+const KS=()=>Math.max(1*dpr,Math.min(1.5*dpr,sc*LH*.84/720*.88));
+/* ai-office: comic-style bubble beside the head (right, or left near the canvas edge) — the space above is
+   the project tag's. White box, dark outline, tail from the bottom corner toward the face; the text takes
+   the state's color (col). */
+function bubble(lx,ly,txt,col){
+  const k=KS(),fs=Math.round(13*k);ctx.font=`800 ${fs}px 'IBM Plex Sans KR',system-ui,sans-serif`;
+  const w=Math.max(fs*1.6,ctx.measureText(txt).width+fs*.9),h=fs*1.6,hx=SX(lx),face=SY(ly)+8*sc,gap=7*sc+6*k;
+  const right=hx+gap+w<=cv.width-4*k,x=right?hx+gap:hx-gap-w,y=face-h-1*k,r=Math.min(5*k,h*.3);
+  const bx0=right?x+r+1*k:x+w-r-1*k,tw=5*k,tip=[right?x-4*k:x+w+4*k,face+4*k];
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.2)';ctx.shadowBlur=4*k;ctx.shadowOffsetY=1.5*k;
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  if(right){ctx.lineTo(bx0+tw,y+h);ctx.lineTo(tip[0],tip[1]);ctx.lineTo(bx0,y+h);ctx.arcTo(x,y+h,x,y,r);}
+  else{ctx.lineTo(bx0,y+h);ctx.lineTo(tip[0],tip[1]);ctx.lineTo(bx0-tw,y+h);ctx.arcTo(x,y+h,x,y,r);}
+  ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+  ctx.fillStyle='#fffdf8';ctx.fill();ctx.restore();
+  ctx.strokeStyle='#2a2320';ctx.lineWidth=Math.max(1,1.3*k);ctx.lineJoin='round';ctx.stroke();
+  ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x+w/2,y+h/2+k*.5);
 }
 let placed=[];
 function fitText(txt,max){if(ctx.measureText(txt).width<=max)return txt;let t=txt;while(t.length>1&&ctx.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…';}
 /* ai-office: one-line pill — status dot + short title; running adds a thin progress bar */
 function card(lx,ly,a){
   const t=a.task;if(!t||!a.status)return;
-  const k=KS(),fs=Math.round(11*k),pad=6*k,dot=3*k,col=STCOL[a.status],run=a.status==='running';
+  const k=KS(),fs=Math.round(13*k),pad=7*k,dot=5*k,col=STCOL[a.status],run=a.status==='running';
   ctx.font=`600 ${fs}px 'IBM Plex Sans KR',system-ui,sans-serif`;
-  const title=fitText(t.title,130*k);
-  const w=ctx.measureText(title).width+pad*2+dot*2+4*k,h=Math.round(fs*1.6)+(run?3*k:0);
+  const title=fitText(t.title,150*k);
+  const w=Math.max(ctx.measureText(title).width+pad*2+dot*2+5*k,run?64*k:0),h=Math.round(fs*1.7)+(run?7*k:0);
   const x=clamp(SX(lx)-w/2,4*k,cv.width-w-4*k);let y=Math.max(4*k,SY(ly)-h);
   for(let n=0;n<8;n++){const hit=placed.find(r=>x<r.x+r.w&&r.x<x+w&&y<r.y+r.h+2*k&&r.y<y+h+2*k);if(!hit)break;y=Math.max(4*k,hit.y-h-2*k);if(y===4*k)break;}
   placed.push({x,y,w,h,id:a.agentId});
   ctx.save();ctx.shadowColor='rgba(0,0,0,.22)';ctx.shadowBlur=5*k;ctx.shadowOffsetY=1.5*k;ctx.fillStyle='rgba(255,250,241,.95)';rr(x,y,w,h,Math.min(h/2,8*k));ctx.fill();ctx.restore();
-  const cy=y+fs*.8;
+  const cy=y+fs*.85;
   ctx.fillStyle=col;ctx.beginPath();ctx.arc(x+pad+dot,cy,dot,0,7);ctx.fill();
-  ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#2a2320';ctx.fillText(title,x+pad+dot*2+4*k,cy+k*.5);
-  if(run){const bx=x+pad,bw=w-pad*2,by=y+h-4.5*k,bh=2*k;ctx.fillStyle='#e8ddcb';rr(bx,by,bw,bh,bh/2);ctx.fill();ctx.fillStyle=col;
+  ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#2a2320';ctx.fillText(title,x+pad+dot*2+5*k,cy+k*.5);
+  if(run){const bx=x+pad,bw=w-pad*2,by=y+h-7*k,bh=4*k;ctx.fillStyle='#e8ddcb';rr(bx,by,bw,bh,bh/2);ctx.fill();ctx.fillStyle=col;
     const p=t.progress||0;
     if(p>0)rr(bx,by,Math.max(bh,bw*p),bh,bh/2);else{const sw=bw*.35,ph=(T*.7)%1;rr(bx+(bw-sw)*ph,by,sw,bh,bh/2);}
     ctx.fill();}
 }
 const scr=a=>{const p=PJ(a.x,a.y);return{x:p.x,y:p.y-(a.lift||0)};};
 const headTop=a=>scr(a).y+a.jumpY-(ISO?spriteKey(a).length*CUNIT+1:(a.sp==='human'?22:14));
+/* ai-office: the project tag ignores hops and per-frame sprite heights, so it stays put while a character runs or jumps */
+const CAT_RUN_H=Math.max(...CAT_RUN.map(([k,j])=>CAT3[k][j].length));
+const tagTop=a=>scr(a).y-(ISO?(a.sp==='cat'&&a.pose==='wheel'?CAT_RUN_H:spriteKey(a).length)*CUNIT+1:(a.sp==='human'?22:14));
 function render(){
   ctx.setTransform(1,0,0,1,0,0);
   const vg=ctx.createRadialGradient(cv.width/2,cv.height/2,cv.height*.45,cv.width/2,cv.height/2,cv.width*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(20,12,8,.28)');ctx.fillStyle=vg;ctx.fillRect(0,0,cv.width,cv.height);
   placed=[];
   // tags nearest the viewer first; ones behind get pushed up on overlap
-  for(const a of [...AG].filter(a=>a.task&&a.status).sort((p,q)=>headTop(q)-headTop(p))){
-    const top=headTop(a);card(scr(a).x,top-(a.state==='alert'||a.state==='cheer'||a.bubble?20:5),a);}
+  for(const a of [...AG].filter(a=>a.task&&a.status).sort((p,q)=>tagTop(q)-tagTop(p))){
+    const top=tagTop(a);card(scr(a).x,top-5,a);}
   for(const a of AG){
     const top=headTop(a),hx=scr(a).x;
-    if(a.state==='alert')bubble(hx,top,a.sp==='dog'?'멍!':a.sp==='cat'?'야옹!':'!','#d08a1e','#fff');
-    else if(a.state==='cheer')bubble(hx,top,'✓','#3a9a52','#fff');
-    else if(a.bubble)bubble(hx,top,a.bubble.txt,a.bubble.bad?'#c4473a':'#fffaf1',a.bubble.bad?'#fff':'#d0423a');
+    if(a.state==='alert')bubble(hx,top,a.sp==='dog'?'멍!':a.sp==='cat'?'야옹!':'!','#ef4444');
+    else if(a.state==='cheer')bubble(hx,top,'✓','#10b981');
+    else if(a.bubble)bubble(hx,top,a.bubble.txt,a.bubble.bad?'#dc2626':'#e05a7a');
     else if(a.state==='loop'&&a.pose==='sleep'){
       const k=(T*.6)%1,s=KS()/.88;ctx.globalAlpha=1-k;ctx.fillStyle='#fffaf1';ctx.font=`600 ${Math.round((11+k*7)*s)}px system-ui,sans-serif`;ctx.textAlign='left';ctx.textBaseline='alphabetic';
       ctx.fillText('z',SX(hx+4+k*6),SY(top+2-k*10));ctx.globalAlpha=1;}
@@ -1122,14 +1202,16 @@ function summary(){return AG.map(a=>({name:a.name,species:a.sp,agentId:a.agentId
 
 /* ---------- 시작 / 루프 ---------- */
 THEMES[theme].build();
+for(const a of AG)a.seed=true;
 let raf=0,last=performance.now(),acc=1,upd=0,dead=false,paused=false;
 function tick(now){
   if(dead||paused){raf=0;return;}
   const dt=Math.min(.1,(now-last)/1000);last=now;T+=dt;
+  if(AG.some(a=>a.seed)){seedPinned();for(const a of AG)if(a.seed)seedAgent(a);}
   for(const a of AG)updateAgent(a,dt);
   updateMovables(dt);
   if(demo)for(const a of AG)if(a.agentId)demoTick(a,dt);
-  acc+=dt;if(acc>=1/30){acc=0;resize();drawWorld();render();}
+  acc+=dt;if(acc>=1/60-.003){acc=Math.max(0,acc-1/60);resize();drawWorld();render();}
   upd-=dt;if(upd<=0){upd=.5;if(opts.onUpdate)try{opts.onUpdate(summary());}catch(e){}}
   raf=requestAnimationFrame(tick);
 }
@@ -1154,13 +1236,14 @@ const api={
     const n=AG.filter(x=>x.extra).length,tpl=base[n%base.length];
     let t=null;for(let k=0;k<200&&!t;k++){const x=RI(0,COLS-1),y=RI(WALL,ROWS-1);if(!blocked[y][x])t={x,y};}
     if(!t)t=tileOf(tpl);
-    addAgent({id:'x'+n+'_'+id,name:tpl.name+' '+(Math.floor(n/base.length)+2),sp:tpl.sp,agentId:id,extra:true,x:tc(t.x),y:tc(t.y),c:tpl.c});
+    addAgent({id:'x'+n+'_'+id,name:tpl.name+' '+(Math.floor(n/base.length)+2),sp:tpl.sp,agentId:id,extra:true,x:tc(t.x),y:tc(t.y),c:tpl.c}).seed=true;
     return true;},
-  /* ai-office: which terminal character (or its name tag) is under a canvas-relative CSS point */
+  /* ai-office: which terminal character (or its name tag) is under a canvas-relative CSS point.
+     Only characters that have a terminal (a status) count; empty seats are not clickable. */
   pick(px,py){const X=px*dpr,Y=py*dpr,pad=3*dpr;
     for(let i=placed.length-1;i>=0;i--){const r=placed[i];if(r.id&&X>=r.x-pad&&X<=r.x+r.w+pad&&Y>=r.y-pad&&Y<=r.y+r.h+pad)return r.id;}
     let best=null,bd=-1e9;
-    for(const a of AG){if(!a.agentId||a.hidden)continue;const p=scr(a),hw=Math.max(6,spriteKey(a)[0].length*CUNIT/2)+2;
+    for(const a of AG){if(!a.agentId||!a.status||a.hidden)continue;const p=scr(a),hw=Math.max(6,spriteKey(a)[0].length*CUNIT/2)+2;
       const x0=SX(p.x-hw),x1=SX(p.x+hw),y0=SY(headTop(a)-2),y1=SY(p.y+a.jumpY+3);
       if(X>=x0&&X<=x1&&Y>=y0&&Y<=y1&&p.y>bd){bd=p.y;best=a.agentId;}}
     return best;},

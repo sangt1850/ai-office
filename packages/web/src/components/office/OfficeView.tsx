@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { onWsMessage } from '../../lib/ws';
 import { useStatuses, stateLabel, dotClass, textClass } from '../../lib/status-store';
 import { useAppStore } from '../../stores/app';
+import { useLayout } from '../../lib/layout';
 import { useSettingsStore } from '../../stores/settings';
 import { BUILTIN_SEATS, agentIdOf, assignSeats, loadSeats, saveSeats, sceneStatus, urgency } from '../../lib/office';
 import { OfficeScene, type OfficeSceneHandle } from './OfficeScene';
@@ -12,6 +13,23 @@ import type { AgentSummary } from './living-scene/scene-engine';
 
 /** Terminal drawer slide duration */
 const DRAWER_MS = 220;
+/** Drawer width limits: at least this wide, and always leave this much of the scene showing */
+const DRAWER_MIN = 360;
+const DRAWER_GAP = 160;
+const DRAWER_KEY = 'ai-office:office:drawer-width';
+
+function loadDrawerWidth(): number | null {
+  try {
+    const v = Number(localStorage.getItem(DRAWER_KEY));
+    return Number.isFinite(v) && v >= DRAWER_MIN ? v : null;
+  } catch { return null; }
+}
+
+function saveDrawerWidth(w: number | null): void {
+  try {
+    if (w === null) localStorage.removeItem(DRAWER_KEY); else localStorage.setItem(DRAWER_KEY, String(Math.round(w)));
+  } catch { /* ignore */ }
+}
 
 interface Seat {
   seat: number;
@@ -40,6 +58,41 @@ export function OfficeView() {
   /** Drawer slid in; it mounts off-screen first and slides out before unmounting */
   const [shown, setShown] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
+  const phone = useLayout() === 'phone';
+  const viewRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  /** Drawer width chosen by dragging its left edge (null: default) */
+  const [drawerW, setDrawerW] = useState<number | null>(loadDrawerWidth);
+  const [resizing, setResizing] = useState(false);
+  /** Width the drawer can actually take in this view */
+  const clampWidth = useCallback((w: number): number => {
+    const max = (viewRef.current?.clientWidth ?? 1200) - DRAWER_GAP;
+    return Math.round(Math.max(DRAWER_MIN, Math.min(w, max)));
+  }, []);
+  const onResizeStart = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setResizing(true);
+  }, []);
+  const onResizeMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!resizing || !viewRef.current) return;
+    setDrawerW(clampWidth(viewRef.current.getBoundingClientRect().right - e.clientX));
+  }, [resizing, clampWidth]);
+  const onResizeEnd = useCallback(() => {
+    if (!resizing) return;
+    setResizing(false);
+    setDrawerW((w) => { saveDrawerWidth(w); return w; });
+  }, [resizing]);
+  const onResizeKey = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const now = drawerRef.current?.offsetWidth ?? DRAWER_MIN;
+    const w = clampWidth(now + (e.key === 'ArrowLeft' ? 40 : -40));
+    setDrawerW(w);
+    saveDrawerWidth(w);
+  }, [clampWidth]);
+  const resetWidth = useCallback(() => { setDrawerW(null); saveDrawerWidth(null); }, []);
 
   useEffect(() => {
     const load = () => api<Project[]>('/api/projects').then(setProjects).catch(() => {});
@@ -103,17 +156,23 @@ export function OfficeView() {
   const opened = openPty ? seats.find((s) => s.status.ptyId === openPty) ?? null : null;
   // The terminal ended (or got filtered out): back to the seat list
   useEffect(() => { if (openPty && !opened) { setShown(false); setOpenPty(null); } }, [openPty, opened]);
-  // Slide in on the frame after mounting (so the transition has a start position)
+  // Slide in on the frame after the drawer mounts (so the transition has a start position).
+  // Only on mount: closing sets shown=false while the drawer is still mounted, and must not reopen it.
+  const mounted = openPty !== null;
+  const mountedRef = useRef(mounted);
+  mountedRef.current = mounted;
   useEffect(() => {
-    if (!openPty || shown) return;
+    if (!mounted) return;
     let r2 = 0;
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setShown(true)); });
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
-  }, [openPty, shown]);
+  }, [mounted]);
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   const openPanel = useCallback((ptyId: string) => {
     window.clearTimeout(closeTimer.current);
-    setOpenPty(ptyId); // already open: just switches terminal
+    // Still mounted (open, or sliding out): switch terminal and slide back in right away
+    if (mountedRef.current) setShown(true);
+    setOpenPty(ptyId);
   }, []);
   const closePanel = useCallback(() => {
     setShown(false);
@@ -131,9 +190,9 @@ export function OfficeView() {
   const waiting = seats.filter((s) => s.status.state === 'waiting').length;
 
   return (
-    <div className="relative flex-1 min-h-0 flex flex-col md:flex-row bg-zinc-950 overflow-hidden" data-testid="office-view">
+    <div ref={viewRef} className={`relative flex-1 min-h-0 flex flex-col md:flex-row bg-zinc-950 overflow-hidden ${resizing ? 'cursor-col-resize select-none' : ''}`} data-testid="office-view">
       <section className="relative h-[45vh] md:h-auto md:flex-1 min-w-0 min-h-0" aria-label="오피스 장면">
-        <OfficeScene ref={sceneRef} theme={office.theme} time={office.time} motion={office.motion} onUpdate={setAgents} onReady={onReady} onPick={onPick} />
+        <OfficeScene ref={sceneRef} theme={office.theme} time={office.time} motion={office.motion} onUpdate={setAgents} onReady={onReady} onPick={onPick} onMiss={openPty ? closePanel : undefined} />
         <div className="absolute top-3 left-3 flex items-center gap-2 rounded-full bg-black/55 backdrop-blur px-3 h-8 text-[13px] text-zinc-100" data-testid="office-hud">
           <span className="font-semibold">오피스</span>
           <span className="text-zinc-400">·</span>
@@ -186,11 +245,35 @@ export function OfficeView() {
       {/* Terminal drawer: slides over the scene and seat list instead of resizing them */}
       {opened && (
         <aside
-          className={`absolute inset-y-0 right-0 z-20 w-full md:w-[min(760px,62%)] flex flex-col border-l border-zinc-800 bg-zinc-950 shadow-[-12px_0_32px_rgba(0,0,0,.45)] transition-transform ease-out ${shown ? 'translate-x-0' : 'translate-x-full'}`}
-          style={{ transitionDuration: `${DRAWER_MS}ms` }}
+          ref={drawerRef}
+          className={`absolute inset-y-0 right-0 z-20 w-full ${drawerW === null ? 'md:w-[min(760px,62%)]' : ''} flex flex-col border-l border-zinc-800 bg-zinc-950 shadow-[-12px_0_32px_rgba(0,0,0,.45)] transition-transform ease-out ${shown ? 'translate-x-0' : 'translate-x-full'}`}
+          style={{
+            transitionDuration: `${DRAWER_MS}ms`,
+            ...(drawerW !== null && !phone ? { width: `clamp(${DRAWER_MIN}px, ${drawerW}px, calc(100% - ${DRAWER_GAP}px))` } : {}),
+          }}
           aria-label="터미널"
           data-testid="office-terminal"
         >
+          {!phone && (
+            // Drag the left edge to resize; double-click for the default width; ←/→ with the keyboard
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="터미널 폭 조절"
+              tabIndex={0}
+              title="드래그해서 폭 조절 · 더블클릭하면 기본 폭"
+              data-testid="office-terminal-resize"
+              onPointerDown={onResizeStart}
+              onPointerMove={onResizeMove}
+              onPointerUp={onResizeEnd}
+              onPointerCancel={onResizeEnd}
+              onDoubleClick={resetWidth}
+              onKeyDown={onResizeKey}
+              className="group absolute inset-y-0 -left-1.5 w-3 z-10 cursor-col-resize outline-none"
+            >
+              <span className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 transition-colors ${resizing ? 'bg-violet-500' : 'bg-transparent group-hover:bg-violet-500/70 group-focus-visible:bg-violet-500'}`} />
+            </div>
+          )}
           <div className="flex items-center gap-2 px-3 h-11 border-b border-zinc-800 shrink-0">
             <span className={`w-2.5 h-2.5 rounded-full shrink-0 box-border ${dotClass(opened.status)}`} />
             <span className="flex-1 min-w-0 truncate text-[14px] font-medium text-zinc-100">

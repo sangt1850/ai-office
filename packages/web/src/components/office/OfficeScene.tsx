@@ -18,6 +18,8 @@ interface Props {
   onReady?: () => void;
   /** Click on a terminal character or its name tag */
   onPick?: (agentId: string) => void;
+  /** Click on the scene that hit no terminal character */
+  onMiss?: () => void;
   label?: string;
   className?: string;
 }
@@ -28,7 +30,7 @@ function prefersReducedMotion(): boolean {
 
 /** Canvas filling its parent. Changing the theme rebuilds the room. */
 export const OfficeScene = forwardRef<OfficeSceneHandle, Props>(function OfficeScene(
-  { theme, time, motion = 'on', demo = false, fit = 'room', onUpdate, onReady, onPick, label = '오피스', className },
+  { theme, time, motion = 'on', demo = false, fit = 'room', onUpdate, onReady, onPick, onMiss, label = '오피스', className },
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -95,7 +97,7 @@ export const OfficeScene = forwardRef<OfficeSceneHandle, Props>(function OfficeS
       style={{ display: 'block', width: '100%', height: '100%' }}
       role="img"
       aria-label={label}
-      onClick={onPick ? (e) => { const id = pickAt(e); if (id) onPick(id); } : undefined}
+      onClick={onPick || onMiss ? (e) => { const id = pickAt(e); if (id) onPick?.(id); else onMiss?.(); } : undefined}
       onMouseMove={onPick ? (e) => { e.currentTarget.style.cursor = pickAt(e) ? 'pointer' : 'default'; } : undefined}
     />
   );
