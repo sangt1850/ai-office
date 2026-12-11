@@ -1,10 +1,17 @@
 import type { FastifyInstance } from 'fastify';
 import path from 'node:path';
 import fs from 'node:fs';
+import { z } from 'zod';
 import { eventBus } from '../event-bus.js';
 import { getUnit, deleteUnit } from '../core/project-service.js';
 import { updateUnit } from '../core/unit-service.js';
 import { generateAndSaveProfile } from '../core/profile-generator.js';
+
+const PatchUnitBody = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  stack: z.string().max(200).optional(),
+});
+const PutFileBody = z.object({ content: z.string().max(5 * 1024 * 1024) });
 
 /** Allowed file names inside .aioffice/ to prevent path traversal */
 const ALLOWED_FILES = new Set(['profile', 'map', 'readme', 'rules', 'notes']);
@@ -57,7 +64,11 @@ export function registerUnitRoutes(app: FastifyInstance): void {
       if (!unit) {
         return reply.code(404).send({ error: 'Unit not found' });
       }
-      const body = req.body as { name?: string; stack?: string };
+      const parsed = PatchUnitBody.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'Invalid unit patch' });
+      }
+      const body = parsed.data;
       const updated = updateUnit(id, { name: body.name, stack: body.stack });
       eventBus.emit('ws:broadcast', { type: 'unit.updated', unit: updated });
       return reply.send(updated);
@@ -119,10 +130,11 @@ export function registerUnitRoutes(app: FastifyInstance): void {
       if (!filePath) {
         return reply.code(400).send({ error: 'Invalid file name' });
       }
-      const body = req.body as { content: string };
-      if (typeof body.content !== 'string') {
+      const parsed = PutFileBody.safeParse(req.body ?? {});
+      if (!parsed.success) {
         return reply.code(400).send({ error: 'content must be a string' });
       }
+      const body = parsed.data;
       const dir = path.dirname(filePath);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(filePath, body.content, 'utf-8');

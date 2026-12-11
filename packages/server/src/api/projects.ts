@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import fs from 'node:fs';
 import { z } from 'zod';
+import { UnitKind } from '@ai-office/shared';
 import { eventBus } from '../event-bus.js';
 import {
   createProject,
@@ -35,6 +36,15 @@ const PatchProjectBody = z.object({
   accountId: z.string().nullable().optional(),
   harnessMode: z.enum(['personal', 'team']).optional(),
 }).strict();
+
+const ConfirmUnit = z.object({
+  path: z.string().min(1),
+  name: z.string().min(1).max(200),
+  kind: UnitKind,
+  stack: z.string().nullable().optional(),
+});
+/** Accept both [{...}] and {units: [{...}]} */
+const ConfirmUnitsBody = z.union([z.array(ConfirmUnit), z.object({ units: z.array(ConfirmUnit) })]);
 
 export function registerProjectRoutes(app: FastifyInstance): void {
   // GET /api/projects
@@ -225,13 +235,12 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       if (!project) {
         return reply.code(404).send({ error: 'Project not found' });
       }
-      // Accept both [{...}] and {units: [{...}]}
-      const raw = req.body as unknown;
-      const arr = Array.isArray(raw) ? raw : (raw as Record<string, unknown>)?.['units'];
-      if (!Array.isArray(arr)) {
-        return reply.code(400).send({ error: 'units must be an array' });
+      const parsed = ConfirmUnitsBody.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'units must be an array of {path, name, kind}' });
       }
-      const units = await confirmUnits(id, arr as { path: string; name: string; kind: string }[]);
+      const arr = Array.isArray(parsed.data) ? parsed.data : parsed.data.units;
+      const units = confirmUnits(id, arr);
       eventBus.emit('ws:broadcast', { type: 'project.units_confirmed', projectId: id, units });
       return reply.send({ units });
     } catch (err) {
