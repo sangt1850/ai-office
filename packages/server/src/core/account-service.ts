@@ -6,6 +6,8 @@ import { spawnClaudePty, type IPty } from '../platform/index.js';
 import { eventBus } from '../event-bus.js';
 import { getDataDir } from '../config.js';
 import { readLoginIdentity } from '../claude/login-identity.js';
+import { defaultClaudeConfigDir } from '../claude/transcript.js';
+import { homeDir, linkDir, samePath } from '../platform/paths.js';
 import type { Account, AccountAuthType } from '@ai-office/shared';
 
 function rowToAccount(row: Record<string, unknown>): Account {
@@ -136,14 +138,6 @@ export function getProjectAccountEnv(projectId: string): Record<string, string> 
   return getAccountEnv(account);
 }
 
-function homeDir(): string {
-  return process.env['USERPROFILE'] ?? process.env['HOME'] ?? '';
-}
-
-function defaultClaudeConfigDir(): string {
-  return path.join(homeDir(), '.claude');
-}
-
 function normalizeDir(dir: string): string {
   return path.resolve(dir).replace(/\\/g, '/').replace(/\/+$/, '');
 }
@@ -255,14 +249,12 @@ export function detectLogins(): DetectedLogin[] {
   return results;
 }
 
-/** Ensure all login accounts have symlinked shared config */
+/** Ensure all login accounts share config with ~/.claude (non-destructive, see symlinkSharedConfig) */
 export function ensureAccountSymlinks(): void {
   const accounts = listAccounts();
   for (const account of accounts) {
     if (account.authType === 'login' && account.configDir) {
-      const defaultDir = defaultClaudeConfigDir().replace(/\\/g, '/');
-      const accountDir = account.configDir.replace(/\\/g, '/');
-      if (accountDir !== defaultDir && fs.existsSync(account.configDir)) {
+      if (!samePath(account.configDir, defaultClaudeConfigDir()) && fs.existsSync(account.configDir)) {
         symlinkSharedConfig(account.configDir);
       }
     }
@@ -296,48 +288,73 @@ function accountConfigDir(accountId: string): string {
   return path.join(getDataDir(), 'accounts', accountId);
 }
 
-/** Replace shared config items with symlinks from default ~/.claude */
-function symlinkSharedConfig(targetDir: string): void {
-  const sourceDir = defaultClaudeConfigDir();
-  if (targetDir.replace(/\\/g, '/') === sourceDir.replace(/\\/g, '/')) return;
+/** Shared with ~/.claude by a directory link (junction on Windows). */
+const SHARED_DIRS = ['skills', 'commands', 'plugins', 'projects'];
+/** Each account keeps its own copy (ARCHITECTURE 5.1): seeded once from ~/.claude, never overwritten. */
+const SEEDED_FILES = ['settings.json', 'CLAUDE.md'];
+/** Non-empty folders already reported, so the warning is logged once per process. */
+const SHARED_DIRS_WARNED = new Set<string>();
 
-  const items = ['skills', 'commands', 'plugins', 'projects', 'settings.json', 'CLAUDE.md'];
+function lstatOrNull(p: string): fs.Stats | null {
+  try { return fs.lstatSync(p); } catch { return null; }
+}
 
-  for (const item of items) {
+/**
+ * Share config from the default ~/.claude with an account dir without ever destroying the account's own data:
+ * directories are linked only when missing, an empty real directory, or a broken link; files are copied only
+ * when missing. Existing files, non-empty directories and valid links are kept as they are.
+ */
+export function symlinkSharedConfig(targetDir: string, sourceDir: string = defaultClaudeConfigDir()): void {
+  if (samePath(targetDir, sourceDir)) return;
+
+  for (const item of SHARED_DIRS) {
     const src = path.join(sourceDir, item);
     const dst = path.join(targetDir, item);
-    if (!fs.existsSync(src)) continue;
+    if (!fs.existsSync(src) || !fs.statSync(src).isDirectory()) continue;
 
-    // Skip if already a valid symlink pointing to the right place
-    try {
-      const lstat = fs.lstatSync(dst);
-      if (lstat.isSymbolicLink()) {
-        const target = fs.readlinkSync(dst);
-        if (path.resolve(target) === path.resolve(src)) continue;
-      }
-      // Remove existing (dir or file) to replace with symlink
-      if (lstat.isDirectory() && !lstat.isSymbolicLink()) {
-        fs.rmSync(dst, { recursive: true, force: true });
+    const st = lstatOrNull(dst);
+    if (st) {
+      if (st.isSymbolicLink()) {
+        if (fs.existsSync(dst)) continue; // a valid link (to ~/.claude or elsewhere): keep
+        fs.unlinkSync(dst); // broken link: replace below
+      } else if (st.isDirectory()) {
+        if (fs.readdirSync(dst).length > 0) {
+          if (!SHARED_DIRS_WARNED.has(dst)) {
+            SHARED_DIRS_WARNED.add(dst);
+            console.warn(`[account] ${dst} is a non-empty folder, not linked to ${src} (kept as is)`);
+          }
+          continue;
+        }
+        fs.rmdirSync(dst);
       } else {
-        fs.unlinkSync(dst);
+        console.warn(`[account] ${dst} is a file, not linked to ${src} (kept as is)`);
+        continue;
       }
-    } catch {
-      // dst doesn't exist — fine
     }
-
     try {
-      const stat = fs.statSync(src);
-      if (stat.isDirectory()) {
-        fs.symlinkSync(src, dst, 'junction');
-      } else {
-        fs.symlinkSync(src, dst, 'file');
-      }
-      console.log(`[account] symlinked ${item} → ${src}`);
+      linkDir(src, dst);
+      console.log(`[account] linked ${item} → ${src}`);
     } catch (err) {
-      try {
-        if (fs.statSync(src).isFile()) fs.copyFileSync(src, dst);
-      } catch { /* ignore */ }
-      console.warn(`[account] symlink failed for ${item}:`, err);
+      console.warn(`[account] link failed for ${item}:`, err);
+    }
+  }
+
+  for (const item of SEEDED_FILES) {
+    const src = path.join(sourceDir, item);
+    const dst = path.join(targetDir, item);
+    if (!fs.existsSync(src) || !fs.statSync(src).isFile()) continue;
+
+    const st = lstatOrNull(dst);
+    if (st) {
+      // An existing file or valid link is the account's own: never overwrite it
+      if (!st.isSymbolicLink() || fs.existsSync(dst)) continue;
+      fs.unlinkSync(dst); // broken link left by an older version: replace with a copy
+    }
+    try {
+      fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL);
+      console.log(`[account] copied ${item} from ${src}`);
+    } catch (err) {
+      console.warn(`[account] copy failed for ${item}:`, err);
     }
   }
 }
@@ -404,11 +421,20 @@ export function writeLoginPty(ptyId: string, data: string): void {
   entry.pty.write(data);
 }
 
-/** Resize a login PTY. */
+/** Is this pty id a running `claude login` pty (not a project terminal)? */
+export function isLoginPty(ptyId: string): boolean {
+  return loginPtys.has(ptyId);
+}
+
+/** Resize a login PTY. Bad sizes from a client are ignored; a closing pty never throws. */
 export function resizeLoginPty(ptyId: string, cols: number, rows: number): void {
   const entry = loginPtys.get(ptyId);
   if (!entry || entry.dead) return;
-  entry.pty.resize(cols, rows);
+  if (!Number.isFinite(cols) || !Number.isFinite(rows)) return;
+  const c = Math.floor(cols);
+  const r = Math.floor(rows);
+  if (c < 2 || r < 2 || c > 1000 || r > 1000) return;
+  try { entry.pty.resize(c, r); } catch { /* pty may be closing */ }
 }
 
 /** Cancel a login PTY and delete the account. */

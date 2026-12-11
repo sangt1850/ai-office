@@ -3,7 +3,7 @@ import type { WebSocket } from 'ws';
 import { WsClientMessageSchema } from '@ai-office/shared';
 import { eventBus } from '../event-bus.js';
 import { terminalService } from '../core/terminal-service.js';
-import { writeLoginPty, resizeLoginPty } from '../core/account-service.js';
+import { writeLoginPty, resizeLoginPty, isLoginPty } from '../core/account-service.js';
 import { opsMetrics } from '../core/ops/metrics.js';
 
 const OPEN = 1;
@@ -95,12 +95,16 @@ export function registerWsRoutes(app: FastifyInstance): void {
   });
 
   // Terminal output → only sockets attached to that terminal. Login ptys have no
-  // attach step, so fall back to broadcasting when nobody subscribed.
+  // attach step, so they alone fall back to broadcasting when nobody subscribed.
+  // Project terminals drop output nobody watches: pty.attach replays the screen.
   eventBus.on('ws:pty:output', (payload) => {
     const { ptyId, data } = payload as { ptyId: string; data: string };
-    const msg = JSON.stringify({ type: 'pty.output', ptyId, data });
     const set = subscribers.get(ptyId);
-    const targets = set && set.size > 0 ? set : clients;
+    let targets: Set<WebSocket>;
+    if (set && set.size > 0) targets = set;
+    else if (isLoginPty(ptyId)) targets = clients;
+    else return;
+    const msg = JSON.stringify({ type: 'pty.output', ptyId, data });
     for (const client of targets) {
       const queue = awaitingReplay.get(client)?.get(ptyId);
       if (queue) queue.push(msg);
