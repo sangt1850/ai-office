@@ -1,6 +1,6 @@
-# AI Office 진행 계획 (v3: 터미널 관리 + 하네스, v3.1: 운영 관찰 + 원격 접속, P12~P13: 테마·실사용 개선)
+# AI Office 진행 계획 (v3: 터미널 관리 + 하네스, v3.1: 운영 관찰 + 원격 접속, P12~P17: 실사용 요청, P18: 하네스 재설계)
 
-현재 상태 (2026-12-03): P1~P11 커밋 완료, P12·P13 구현 완료·미커밋. 다음 Phase는 미정("나중에" 목록과 남은 확인 참고).
+현재 상태 (2026-12-10): P1~P17 커밋 완료(최신 72b847d). P18(하네스 재설계 + 전체 점검 수정) 구현 완료·미커밋. 다음 Phase는 미정("나중에" 목록과 남은 확인 참고).
 
 규칙
 - 위에서부터 순서대로 진행한다. 현재 Phase의 항목만 작업한다.
@@ -200,7 +200,7 @@
 - [x] pty env 정리(`platform.ptyEnv()`): `NO_COLOR`·`FORCE_COLOR`·`TERM_PROGRAM*` 제거, `TERM=xterm-256color`·`COLORTERM=truecolor`
 - [x] 백그라운드 실행 스크립트 `pnpm dev:bg`/`dev:stop`(`scripts/dev-bg.js`, pid 파일, `logs/dev-*.log`), Windows 바로가기 생성(`scripts/make-shortcut.ps1`, `dev-bg.vbs`)
 - [x] 문서 정리(2026-12-03): CLAUDE.md·ARCHITECTURE·UI·PLAN·feedback을 현재 구현에 맞춤(에이전트 잔재 제거, 테마 범위 수정, 테이블·API·WS 표 갱신)
-- [ ] 커밋 (사용자가 결정)
+- [x] 커밋 (2026-12-04 이후 P14~P17과 함께 커밋됨)
 
 - [x] 버그 수정(2026-12-03, 문서 정리 중 E2E로 발견): 같은 포트를 앱이 띄운 다른 프로필이 쓰고 있으면 `external`로 잘못 표시되어 충돌 대화상자가 안 뜨던 문제 → 앱 프로필이 쓰는 포트는 `external`에서 제외. 프로세스 스냅샷(Windows 15초 캐시, 조회에 약 1초)이 막 시작한 개발 서버보다 먼저 찍혀 포트 소속이 "알 수 없음"이 되던 경쟁 → 포트 목록·충돌 검사에서 포트 PID가 스냅샷에 없으면 한 번 다시 읽고, `statusesWithExternal`은 외부 포트가 있을 때만 프로세스 목록을 읽음
 
@@ -229,6 +229,12 @@
 확인 (2026-12-04): Playwright E2E `p14-git-tab` 2개 + `p14-git-branch` 5개(원격 브랜치 체크아웃·변경 때문에 막힘 메시지·새 브랜치·이름 변경·삭제 / 푸시 대상 변경·새 원격 브랜치·거부→강제 푸시 / 갈라진 pull→ff-only 막힘·merge 충돌→abort·내 쪽 해결→merge 커밋 / 루트+be+fe 저장소 칩·중첩 폴더 제외·mobile `git init`·계정 적용·지우기 / 저장소 없는 프로젝트에서 만들기), `p10-probes-git` 통과, `p1-terminals` 닫기 후 3초간 탭 유지. vitest `git-ops.test.ts`, `git-branch.test.ts`(track·ref 검증·log 파싱·임시 credential store로 토큰 저장/삭제). 4110/5190 격리 포트.
 확인 (2026-12-09): 헤더 브랜치 칩 E2E 1개 추가(`p14-git-branch` 6개, 풀 충돌 테스트 4회 반복 통과), vitest `recentBranches`·merge 마무리 커밋 추가, 전체 E2E 53개 통과, 데스크톱 1440·폰 390 스크린샷 확인.
 남은 확인: 실제 원격(GitHub·사내 GitLab)에서 토큰·ssh 로그인과 Git Credential Manager 연동(테스트는 로컬 bare 원격과 `credential.helper=store`만 사용), 충돌 파일 3-way 편집기(없음, 마커는 외부 편집기에서 지움), stash·변경 되돌리기(reset/revert)·cherry-pick·태그는 아직 없음.
+
+## P15. 프로젝트 문서 탭 (사용자 요청, ARCHITECTURE 21)
+
+- [x] 프로젝트 화면 "문서" 탭: 루트·한 단계 아래 `docs/` 폴더와 루트 마크다운 목록, 마크다운·PDF·이미지·텍스트 보기(읽기 전용, `core/docs.ts`)
+
+확인: Playwright `p15-docs`, vitest `api/docs.test.ts`. (이 절은 2026-12-10 문서 점검에서 빠진 것을 보충해 적었다.)
 
 ## P16. 오피스 화면 (사용자 요청 2026-12-08, living-scene)
 
@@ -267,6 +273,26 @@
 확인 (2026-12-09, 보관함): vitest `skill-store.test.ts` 8개(없는 폴더에서 빈 목록·폴더 미생성, 올리기→파일 배치·같음, 목록·해시, 고친 원본은 내용 다름, 낡은 해시 409·스킬/명령 외 키 거부, 다른 PC 전역으로 받기, id별 묶음, 파일별 삭제→백업 확인·빈 폴더 정리). Playwright `p17-skill-transfer` 보관함 1개(올리기 diff 경로·취소 시 미기록·올리기 후 파일·같음 안내·고친 원본 덮어쓰기는 승인 후에만, 프로젝트로 받기 1개만, 삭제 취소/삭제·목록 갱신·받아 간 스킬은 그대로·원본 PC 파일 그대로). 데스크톱·삭제 다이얼로그·폰(390) 스크린샷 확인. 실제 용량: 이 PC 스킬 `graphify` 10개 파일 86KB, 명령 7개 28KB.
 
 확인 (2026-12-09): vitest `harness-transfer.test.ts` 7개(키 분류, 내보내기·제외, 다른 전역 폴더로 새로 추가→쓰기→같음, 고친 스킬은 내용 다름+그 PC에만 있는 파일, 프로젝트 범위, 잘못된 묶음·항목). Playwright `p17-skill-transfer` 1개(내보내기 2개 선택→다운로드 파일 내용, 프로젝트로 1개만 가져오기→다이얼로그 키·파일 생성·이미 같음, 고친 SKILL.md는 내용 다름·기본 해제·diff에 바뀐 파일만·취소 시 그대로, 변경 이력 source import, 묶음이 아닌 파일 오류). 데스크톱·폰(390) 스크린샷 확인.
+
+## P18. 하네스 재설계 + 전체 점검 수정 (2026-12-10, 사용자 요청 "하네스쪽이 이상하다")
+
+근거(실사용 2주, 11-26~12-10 DB 조회): 앱으로 쓴 하네스 변경 2건(둘 다 11-26), 자동 제안 54건 중 53건 거절·1건 적용, 내 라이브러리 0건, 사용자는 하네스를 터미널의 Claude에게 직접 고치게 함(smbc는 BE·FE 하위 CLAUDE.md만 있어 앱이 하네스를 0으로 봄, 직접 친 `/commit-msg` 69회가 통계에서 0회). 방향: 앱은 **관찰(지도) + 터미널로 넘기기**, 편집기·diff 승인은 보조 경로로 유지.
+
+- [x] 하네스 지도(ARCHITECTURE 5.1.1): `core/harness/map.ts`, `GET /api/harness/map`. 지시문(전역→루트→하위 폴더, `@import`), 스킬·명령(이름·설명 토큰, 30일 사용), 훅(파일별, 발동 수), 권한, MCP, 플러그인, "앱 밖에서 수정됨". 개요 화면을 지도로 교체(메뉴 이름 "지도")
+- [x] 하위 폴더 CLAUDE.md를 하네스 파일로(키 `project:<dir>/CLAUDE.md`, 깊이 3, 의존성·빌드·숨김 폴더 제외): 목록·편집·쓰기·지도
+- [x] 직접 친 슬래시 명령(`<command-name>`)을 스킬 사용으로 집계(지도, 스킬 화면, 점검)
+- [x] 터미널에서 맡기기(ARCHITECTURE 5.7): `core/harness/ask.ts`, `POST /api/harness/ask-terminal`, `AskDialog`. 지도 항목·편집기·스킬·제안 상세·루트 CLAUDE.md 없음 배너에서 사용
+- [x] 래칫 정밀도(ARCHITECTURE 9): 열린 제안은 `hook-error`·`health`·`manual`만, 나머지는 `pattern`(참고 패턴 탭, 배지 없음, "제안으로 올리기"). 잡음 걸러내기(거부·`tool_use_error`·`cd`, Esc 중단 제외). 실행기록 "규칙으로" 버튼(`POST /api/ratchet/manual`)
+- [x] 점검: 미사용 판정에 명령 포함, 전역 스킬·명령은 config dir 단위로 모든 프로젝트 사용을 합쳐 판정
+- [x] 내 라이브러리 삭제(`core/library.ts`, `LibraryView`, `/api/library/*`, 스킬 화면 "라이브러리에 저장"). 스킬 옮기기는 설정에서 하네스 메뉴 "스킬 공유" 탭으로 이동
+- [x] 계정 비교(ARCHITECTURE 5.8): `core/harness/accounts.ts`, `GET /api/harness/accounts-compare`, 내 하네스 > 계정 비교(내용 묶음, 다른 계정 내용으로 맞추기 = diff 승인 쓰기)
+- [x] 버그: 계정 config dir 링크가 서버 시작마다 계정 데이터(전역 CLAUDE.md·settings, 링크 대상 폴더)를 지우고 다시 복사하던 문제 → 없을 때만 링크·복사(`platform/paths.ts` `linkDir`)
+- [x] 보안: WS·CORS Origin을 서버 포트·`server.webPort`의 루프백으로 한정, 훅 payload 비밀 마스킹(`core/secret-mask.ts`, 이슈 마스킹과 공용), 연결된 화면 없는 터미널 출력은 로그인 pty만 브로드캐스트, 로그인 pty resize 검증
+- [x] 규칙 위반 정리: API 입력 zod(accounts·projects·units·ratchet 목록), 자식 프로세스는 `platform/process.ts`(`execFileText`/`execFileTextSync`)로, 경로 비교는 `samePath`
+- [x] 웹: 재연결 대기 상한 15초, 오피스 좌석 병합 정리
+- [x] 테스트: vitest 전체 `testTimeout` 15초(부하 시 타이밍 실패 완화)
+
+확인 (2026-12-10): `pnpm typecheck`·`pnpm lint` 통과, vitest 358개 전부 통과(새 `harness/map.test.ts` 8개: 하위 폴더 키·`@import` 찾기·직접 친 명령·지도 순서와 토큰·앱 밖 수정 표시·맡기기 요청 파일/짧은 요청/잘못된 키·계정 비교, `ratchet.test.ts` 패턴·올리기·장면·잡음, `account-service.test.ts` 기존 데이터 보존). Playwright(4110/5190) p2·p3·p4·p5·p6·p17 + 새 `p18-harness-map` 3개(하위 폴더만 있는 모노레포 지도·node_modules 제외·편집기 열기·"Claude로 만들기"→요청 파일·새 터미널 첫 메시지·만든 뒤 배너 사라짐 / 실행기록 장면→열린 제안→터미널에서 고치기 / 계정 비교·스킬 공유 메뉴 이동) 24개 통과. 다른 서브에이전트가 p1·p7·p9·p16·p14-git-tab 22개 통과 확인. 실행 중인 앱 서버(4000)는 재시작하지 않았으므로 실제 앱 반영은 사용자가 재시작한 뒤 확인 필요.
 
 ## 나중에
 

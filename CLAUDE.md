@@ -15,7 +15,7 @@
 3. 터미널은 **node-pty로 `claude` CLI를 그대로 실행하고 xterm.js로 보여준다**(headless `-p`나 채팅 UI가 아니다). 사용자가 평소 쓰는 터미널 UX(plan mode, `/` 명령 등)를 그대로 유지한다. 앱이 입력을 가로채거나 바꾸지 않는다.
 4. 상태 파악은 **Claude Code 훅 → 앱 서버 HTTP 보고**로 한다. 화면 출력(ANSI)을 파싱해서 상태를 추측하지 않는다.
 5. 실행 기록은 **Claude Code가 남기는 transcript 파일을 읽는다**. 앱이 대화 내용을 따로 저장하지 않는다.
-6. 하네스 변경은 **완전 수동 승인**이다. 앱은 감지·분류·초안·정리 제안까지만 하고, 추가·수정·삭제는 모두 diff 미리보기 → 사용자 승인 후에만 쓴다. 자동 적용·자동 삭제 모드를 만들지 않는다. 사용자가 직접 고친 내용을 덮어쓰지 않는다.
+6. 하네스 변경은 **완전 수동 승인**이다. 앱은 감지·분류·초안·정리 제안까지만 하고, 추가·수정·삭제는 모두 diff 미리보기 → 사용자 승인 후에만 쓴다. 자동 적용·자동 삭제 모드를 만들지 않는다. 사용자가 직접 고친 내용을 덮어쓰지 않는다. 기본 수정 경로는 **터미널의 Claude에게 맡기기**다(P18): 앱은 요청 파일을 만들어 새 터미널을 열 뿐이고, 파일은 Claude Code가 사용자의 터미널 승인을 받아 고친다. 앱은 결과를 하네스 지도·변경 이력으로 관찰한다.
 7. 프로젝트마다 **개인 모드**(`.claude/settings.local.json`, 커밋 안 됨)와 **팀 모드**(`.claude/settings.json`, `CLAUDE.md`, 커밋 대상)를 고른다. 기본은 개인 모드. 앱 상태 보고 훅은 항상 개인 모드로 설치한다.
 8. 앱이 직접 Claude를 부르는 것은 bootstrap, 래칫 초안, 점검, 대화형 수정(Claude에게 수정 요청), 오류 이슈 분석뿐이고 **oneshot**으로 부른다. 기본 모델은 haiku, 대화 패널에서 sonnet을 고를 수 있다. 이때 Claude는 초안만 만들고 파일을 쓰지 않는다. 평소 사용량은 터미널을 직접 쓰는 것과 같아야 한다.
 9. 1순위 플랫폼은 **Windows**(Git Bash/PowerShell)와 **Linux**(미니 PC 홈 서버 배포). macOS도 동작해야 한다. 훅 스크립트는 셸 스크립트가 아니라 **Node**로 작성한다.
@@ -40,11 +40,11 @@ packages/
   server/   Fastify + WS + SQLite + node-pty
     src/platform/     OS 차이 (spawn, pty·pty env, 경로, 프로세스 종료, sysinfo, 포트, 디스크)
     src/claude/       oneshot runner, stream-json 파서, 훅 입력 파서, transcript 읽기·분석
-    src/core/         project, terminal, status, session, account, auth, harness/(파일·검증·병합·쓰기·assist), hook-library, bootstrap, runs, ratchet, health, library
+    src/core/         project, terminal, status, session, account, auth, harness/(파일·검증·병합·쓰기·assist·map·ask·accounts·transfer), hook-library, bootstrap, runs, ratchet, health, skill-store, docs
     src/core/ops/     운영 관찰: metrics, disk-usage, devserver, ports, probes, git-status, issues/(parse·mask·store·tailer·assist)
-  server/hook-library/  Claude Code가 실행하는 훅 스크립트(Node, 의존성 없음)
     src/api/          REST 라우트, WS
     src/db/           마이그레이션(SQL 파일), 연결
+  server/hook-library/  Claude Code가 실행하는 훅 스크립트(Node, 의존성 없음)
   web/      Vite + React 19 + Tailwind v4 + xterm.js (lib/nav.ts 메뉴 정의, lib/themes.ts 테마)
 scripts/            dev-bg(백그라운드 실행), kill-ports, 바로가기 생성
 tools/

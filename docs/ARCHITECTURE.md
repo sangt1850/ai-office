@@ -1,6 +1,6 @@
 # AI Office 아키텍처 (기준 문서)
 
-버전: v3.2 (2026-12-03, 테마·실사용 개선 반영, 문서 정리) / v3.1 (2026-11-27, 운영 관찰·원격 접속 추가) / v3.0 (2026-11-26) | 멀티 에이전트 오케스트레이터 설계(v2, `docs/archive/`)를 대체한다.
+버전: v3.3 (2026-12-10, 하네스 재설계 P18·점검 수정 반영) / v3.2 (2026-12-03, 테마·실사용 개선 반영, 문서 정리) / v3.1 (2026-11-27, 운영 관찰·원격 접속 추가) / v3.0 (2026-11-26) | 멀티 에이전트 오케스트레이터 설계(v2, `docs/archive/`)를 대체한다.
 
 표시 규칙: **[확인]** = 현재 설치된 Claude Code 버전에서 실제 동작을 확인한 뒤 확정한다. 결과는 `docs/poc.md`에 추가하고, 다르면 이 문서를 고친다. 이 문서의 [확인] 항목은 모두 Claude Code 2.1.332에서 확인을 마쳤다(`docs/poc.md` "v3 확인" 이후). Claude Code를 올리면 `pnpm test:live`로 다시 녹화해 비교한다.
 
@@ -98,16 +98,18 @@ Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000 / 
   - pty env는 `platform.ptyEnv()`로 만든다. `childEnv()`처럼 `CLAUDECODE`/`CLAUDE_CODE_*` 표식을 지우고(앱 서버를 Claude Code 안에서 띄웠을 때 transcript 저장이 꺼지는 문제), 서버를 띄운 셸의 `NO_COLOR`·`FORCE_COLOR`·`TERM_PROGRAM*`도 지운 뒤 `TERM=xterm-256color`, `COLORTERM=truecolor`를 넣는다.
 - 모델 인자는 설정(터미널 기본 모델: Claude Code 기본값/sonnet/opus/haiku)을 쓴다. 하드코딩하지 않는다.
 - 세션 재개: transcript 목록에서 고른 세션 ID로 `claude --resume <id>`. `--continue` 금지. 목록에는 제목(transcript의 `ai-title`/`custom-title`, 없으면 첫 프롬프트에서 만든 짧은 제목), 첫 메시지, 시간, 크기를 보여준다.
+- 로그인 계정의 config dir(`<dataDir>/accounts/<id>`)은 skills·commands·plugins·projects를 `~/.claude`로 링크한다(Windows는 junction). 링크는 대상이 없거나, 빈 폴더이거나, 깨진 링크일 때만 만들고 내용이 있는 실제 폴더는 건드리지 않는다. `CLAUDE.md`·`settings.json`은 없을 때만 한 번 복사하고 이후에는 계정마다 따로다(2026-12-10 수정: 전에는 서버 시작마다 지우고 다시 복사해 계정 전역 수정이 사라졌다). 계정 사이의 차이는 내 하네스 > 계정 비교(5.8)에서 본다.
 - 계정 전환 이어하기: 터미널 탭 메뉴에서 다른 계정을 고르면 `POST /api/terminals/:ptyId/switch-account`가 (1) 훅 보고로 받은 세션 ID를 확인하고(첫 메시지 전이면 거절), (2) 대상 계정의 config dir에 transcript가 없으면 복사하고(덮어쓰지 않음, 서브에이전트 기록 폴더도 함께), (3) 기존 pty를 종료한 뒤 (4) 같은 탭 이름으로 `--resume <id>`를 대상 계정으로 연다. 로그인 계정이 `projects/`를 링크로 공유하면 복사하지 않는다.
 - 출력은 WS `pty.output`으로 보내고, 입력·리사이즈는 WS `pty.input`/`pty.resize`로 받는다. 화면이 터미널을 붙일 때(`pty.attach`) 서버가 최근 출력을 `pty.replay`로 다시 보내고, 떼면(`pty.detach`) 출력 전송을 멈춘다.
 - 서버 재시작 시 pty는 사라진다. 재시작 후에는 "이전 세션 재개" 목록을 보여준다(pty 영속화는 하지 않는다).
 
 ### 4.2 상태 보고 훅
 
-앱은 프로젝트에 **상태 보고 훅**을 개인 모드(`.claude/settings.local.json`)로 설치한다. 훅 명령은 앱 dataDir의 Node 스크립트(`<dataDir>/hooks/report.mjs`)를 호출하고, 스크립트는 stdin의 훅 입력 JSON에 env의 프로젝트·터미널 ID를 붙여 `POST /api/hooks/:event`로 보낸다. 앱이 꺼져 있거나 env가 없으면 즉시 exit 0 (Claude Code 동작을 절대 막지 않는다, 타임아웃 2초).
+앱은 프로젝트에 **상태 보고 훅**을 개인 모드(`.claude/settings.local.json`)로 설치한다. 훅 명령은 앱 dataDir의 Node 스크립트(`<dataDir>/hooks/status-report.mjs`)를 호출하고, 스크립트는 stdin의 훅 입력 JSON에 env의 프로젝트·터미널 ID를 붙여 `POST /api/hooks/:event`로 보낸다. 앱이 꺼져 있거나 env가 없으면 즉시 exit 0 (Claude Code 동작을 절대 막지 않는다, 타임아웃 2초).
 
 | 훅 이벤트 | 상태 전이 |
 |---|---|
+| (pty 시작) | → `starting` (첫 훅 보고 전) |
 | SessionStart | → `idle` (세션 ID와 transcript 경로 확보) |
 | UserPromptSubmit | → `working` |
 | PreToolUse / PostToolUse | `working` 유지, 마지막 도구 표시 (선택, 빈도 높으면 끈다) |
@@ -115,7 +117,8 @@ Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000 / 
 | Stop | → `done` (사용자가 터미널을 보면 `idle`) |
 | SessionEnd | → `ended` |
 
-- 훅 입력 공통 필드(`session_id`, `transcript_path`, `cwd`, `hook_event_name`)와 이벤트별 필드는 zod로 파싱하고, 모르는 필드는 raw로 DB에 남긴다 [확인].
+- 훅 입력 공통 필드(`session_id`, `transcript_path`, `cwd`, `hook_event_name`)와 이벤트별 필드는 zod로 파싱하고, 모르는 필드는 raw로 DB에 남긴다 [확인]. 남기기 전에 문자열 값의 비밀(토큰·키·비밀번호·URL 자격증명)을 가린다(`core/secret-mask.ts`).
+- 연결된 화면이 없는 터미널의 출력은 버린다(다시 연결하면 화면 스냅샷으로 복원). 로그인 pty만 예외로 모든 화면에 보낸다.
 - 상태는 `terminal_status` 메모리 + DB(`hook_event` 테이블)에 기록하고 WS `terminal.status`로 보낸다.
 - 사이드바 점 색과 브라우저 알림(Notification API)은 이 상태로만 결정한다. `waiting`과 `done`은 해당 터미널을 보고 있지 않을 때 알림을 띄운다.
 
@@ -131,7 +134,7 @@ Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000 / 
 
 | 구성요소 | 위치 |
 |---|---|
-| 메모리 | 사용자 `~/.claude/CLAUDE.md`, 프로젝트 `CLAUDE.md`, `CLAUDE.local.md`, 하위 폴더 `CLAUDE.md`, `@import` 참조 |
+| 메모리 | 사용자 `~/.claude/CLAUDE.md`, 프로젝트 `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, 하위 폴더 `CLAUDE.md`(키 `project:<dir>/CLAUDE.md`, 깊이 3, `node_modules`·`dist`·`build`·`target`·숨김 폴더 등 제외, 2026-12-10 구현), `@import` 참조(지도에서 보기만) |
 | 스킬 | `~/.claude/skills/`, `.claude/skills/*/SKILL.md`. 폴더 안의 다른 텍스트 파일은 `skill-file` 키(깊이 6, 숨김 제외)로 쓸 수 있다(스킬 옮기기용, 목록에는 안 나옴) |
 | 명령(스킬의 예전 형식) | `~/.claude/commands/*.md`, `.claude/commands/*.md`(하위 폴더 1단계) — 스킬 화면에서 함께 보고 편집. frontmatter는 선택 |
 | 설정 | 사용자 `~/.claude/settings.json`, 프로젝트 `.claude/settings.json`, 로컬 `.claude/settings.local.json` (권한, 훅, env, 모델) |
@@ -140,6 +143,15 @@ Web (React + xterm.js) ──REST/WS──► Server (Fastify, 127.0.0.1:4000 / 
 `.claude/agents/*.md`(직접 만든 서브에이전트)는 하네스 파일로 다루지 않는다(2026-11-26 사용자 결정으로 삭제, 쓰기 요청은 400). 서브에이전트 사용 기록은 실행기록에서 그대로 보인다.
 
 사용자 경로는 계정의 `CLAUDE_CONFIG_DIR`가 있으면 그것을 기준으로 한다. 따라서 **전역 하네스는 계정마다 따로 있다.** "내 하네스" 화면은 계정을 골라서 보고, 프로젝트 화면의 전역 층은 그 프로젝트가 실행되는 계정의 것을 보여준다. 계정이 다른 프로젝트 사이의 전역 승격은 계정별로 따로 제안한다.
+
+### 5.1.1 하네스 지도 (P18)
+
+프로젝트 하네스의 첫 화면. "이 프로젝트에서 Claude Code가 실제로 읽는 것"을 읽는 순서대로 보여 준다(`core/harness/map.ts`, `GET /api/harness/map`). 읽기 전용이다.
+
+- 지시문: 전역 CLAUDE.md(실행 계정의 config dir) → 프로젝트 루트(CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md) → 하위 폴더 CLAUDE.md. 각 파일 바로 아래에 `@import`로 가져오는 파일(없으면 경고). 읽히는 시점(항상 / 폴더 작업 시)과 대략적 토큰 수.
+- 스킬·명령: 프로젝트가 같은 이름의 전역 항목을 가린다. 항상 드는 비용은 이름·설명뿐이라 그 토큰만 센다. 최근 30일 사용 횟수는 transcript의 `Skill` 도구 호출과 사용자가 직접 친 `<command-name>/x</command-name>`(2026-12-10 추가, 전에는 직접 친 명령이 통계에 빠졌다)을 합친다.
+- 훅(설정 파일별, AI Office 라이브러리·상태 훅은 발동 수 표시), 권한 규칙 수와 이번 주 거부, MCP 서버(`.mcp.json`, settings `mcpServers`, `.claude.json`의 사용자·프로젝트 항목), 켠 플러그인(`enabledPlugins`).
+- "앱 밖에서 수정됨": 앱이 마지막으로 쓴 해시와 지금 파일이 다르면 표시한다. 터미널의 Claude·편집기·git이 바꾼 결과를 알아보는 방법이다(앱은 파일 감시를 하지 않는다. 화면은 하네스 변경·터미널 완료 보고 때 다시 읽는다).
 
 ### 5.2 최종 설정 보기
 
@@ -181,9 +193,24 @@ settings JSON 파싱·스키마 오류, 훅 명령의 실행 파일 존재 여�
 - CLAUDE.md: 자유 문서라 폼으로 강제하지 않는다. 텍스트 편집기(줄 번호·경고 표시, 미리보기) + 제목 기준 개요 + "규칙 한 줄 추가"(섹션 선택 → 해당 섹션 끝에 `- ` 줄 삽입) + 줄 단위 검증 표시.
 - 모든 편집기에서 "Claude에게 수정 요청"(9.4 대화형 수정)을 쓸 수 있다.
 
+### 5.7 터미널에서 Claude에게 맡기기 (P18, 기본 수정 경로)
+
+실사용 2주(2026-11-26~12-10) 동안 앱 편집기로 바꾼 하네스 파일은 2건뿐이었고, 수정은 터미널에서 Claude에게 직접 시켰다. 그래서 그 흐름을 기본 경로로 삼는다.
+
+- 지도의 각 항목, 편집기, 제안 상세에 "맡기기 / 터미널에서 고치기" 버튼. 요청 문장(수정 가능), 관련 파일 키, 제안 근거를 `POST /api/harness/ask-terminal`로 보내면 서버가 `<root>/.aioffice/harness/ask-N.md`(요청·관련 파일 경로·근거·지침: 하네스 파일만 고치고 바꾸기 전에 보여 줄 것)를 쓰고 새 터미널을 그 파일을 읽으라는 한 줄 첫 메시지로 연다. 짧은 한 줄 요청은 파일 없이 그대로 첫 메시지가 된다. "요청 복사"는 터미널을 열지 않는다.
+- 앱은 하네스 파일을 쓰지 않는다. Claude Code가 고치고 사용자는 평소처럼 터미널에서 승인한다(결정 6). 결과는 지도의 "앱 밖에서 수정됨"과 수정 시각으로 보인다.
+- 오류 이슈의 "새 터미널로 열기"(17절)와 같은 방식이다. `.aioffice/`는 `.git/info/exclude`에 들어간다.
+
+### 5.8 계정 비교 (P18)
+
+로그인 계정은 계정마다 config dir이 따로라 전역 `CLAUDE.md`·`settings.json`도 계정마다 따로다(4.1). 내 하네스 > 계정 비교(`GET /api/harness/accounts-compare`)는 config dir별로 두 파일의 존재·줄 수·수정 시각·링크 여부와 내용 묶음(해시)을 보여 주고, 다른 계정의 내용으로 맞추는 쓰기를 기본 쓰기 경로(diff 승인, `accountId` 대상)로 한다.
+
 ---
 
 ## 6. Bootstrap (P3)
+
+P18부터 보조 경로다. 루트 CLAUDE.md가 없으면 지도가 먼저 "Claude로 만들기"(5.7, Claude Code가 프로젝트를 읽고 쓴다)를 권하고, 규칙 기반 템플릿인 Bootstrap은 "템플릿으로 만들기"와 지도 머리의 버튼으로 남긴다.
+
 
 1. 스캔: 기존 unit-scanner로 하위 앱과 스택(Spring Boot, React, Vue, Flutter, Node 모노레포)을 판별한다. 빌드·테스트 명령(gradle task, package.json scripts)을 수집한다.
 2. 초안 생성: 규칙 기반 템플릿 + (선택) haiku oneshot으로 다듬기.
@@ -260,12 +287,15 @@ v2의 role agent(planner/tester/reviewer, migration 002/004)와 unit의 role 행
 - 처방(action): `rule`(규칙 한 줄을 "## 규칙" 섹션 끝에 끼워 넣음), `hook`(라이브러리 훅 켜기), `unhook`(실패하는 훅 등록 삭제), `delete`(파일 삭제), `edit`(대화로 자유 수정). 초안은 볼 때마다 현재 파일 기준으로 다시 만든다(대화로 고친 초안은 보존).
 - 훅 실행 실패 신호: transcript의 `hook_non_blocking_error`와 `stop_hook_summary.failedHookErrorIndexes`에서 2회 이상 실패한 훅을 `unhook` 제안으로 만든다. 스크립트 파일이 없으면 그 스크립트의 모든 등록을 한 제안으로 묶고, 전역 훅은 프로젝트마다 중복 제안하지 않으며, 설정 파일에 없는 훅(플러그인 등)은 제안하지 않는다.
 - 분석 시점: 응답이 끝날 때(Stop) 15초 뒤 백그라운드, 서버 시작 시 1회, 제안함의 "재분석" 버튼.
+- **정밀도 우선(P18, 2026-12-10)**: 실사용에서 자동 제안 54건 중 53건이 거절됐다(`cd` 실패, 사용자가 거부한 도구, 일상 대화를 정정으로 오인 등). 그래서 열린 제안(배지)은 처방이 분명한 신호만 만든다: `hook-error`, `health`(점검에서 만든 것), `manual`(실행기록에서 사용자가 고른 장면, `POST /api/ratchet/manual`). `repeat-error`·`repeat-denial`·`correction`·`gate`·`guard`는 `pattern` 상태로 저장해 제안함의 "참고 패턴" 탭에만 두고, 사용자가 "제안으로 올리기"(`POST /api/ratchet/:id/promote`)를 누르면 열린 제안이 된다. 잡음 걸러내기: 사용자·권한·분류기 거부, `<tool_use_error>`, `cd`만 있는 명령은 오류로 세지 않고, 명령 키에서 앞의 `cd X &&`를 뗀다. Esc로 멈춘(`interrupted`) 도구는 거부로 세지 않는다.
+- 실행기록 타임라인의 사용자 발화·훅 실패·게이트 줄과 도구 상세에 "규칙으로 / 이 장면을 규칙으로" 버튼이 있다. 발화는 직전 도구·답변 3개를 근거에 붙인다.
+- 제안 상세에서 "터미널에서 고치기"(5.7)로 근거와 함께 터미널의 Claude에게 넘길 수 있다.
 - 거절·적용한 지문은 다시 제안하지 않는다. 프로젝트 삭제 시 함께 지운다.
 
 ## 10. 점검과 공유 (P6)
 
-- 점검: CLAUDE.md 비대화, 서로 모순되는 규칙(haiku 판정), 쓰이지 않는 스킬(transcript 기준), N개월 동안 한 번도 발동하지 않은 훅 → 정리 제안.
-- 공유: 스킬, 규칙 조각을 `<dataDir>/library/`에 저장하고 다른 프로젝트에 diff 승인 후 복사한다.
+- 점검: CLAUDE.md 비대화, 서로 모순되는 규칙(haiku 판정), 쓰이지 않는 스킬·명령(transcript 기준, 직접 친 명령 포함. 전역 항목은 같은 config dir을 쓰는 등록 프로젝트 전체의 사용을 합쳐 한 번만 판정), N개월 동안 한 번도 발동하지 않은 훅 → 정리 제안.
+- 공유: 내 라이브러리(`<dataDir>/library/`)는 P18에서 삭제했다(실사용 0건, 스킬 보관함·파일 옮기기와 겹침). 스킬 공유는 아래 보관함과 파일 옮기기 둘이고, 화면은 하네스 메뉴의 "스킬 공유" 탭이다(설정에서 옮김).
 - 스킬 보관함(P17): AI Office 저장소의 `skill-store/` 폴더(Claude config dir과 같은 배치, 일반 파일)에 스킬·명령을 올리고 받고 지운다. git에 커밋·푸시하면 다른 PC가 저장소를 받는 것으로 따라간다(앱은 커밋하지 않는다). 올리기·삭제는 diff 승인 후 `writeFile`(보관함 폴더를 config dir로 넘김, `source: store`)로 쓰고 받기는 보관함을 묶음으로 읽어 아래 가져오기 경로를 쓴다. 보관함 쓰기는 스킬·명령 키만 허용한다. 보관함은 사용자가 올린 항목만 담는 앱 자신의 폴더이며 등록한 프로젝트의 소스가 아니다(결정 11은 그대로).
 - 다른 PC로 옮기기(P17, 설정 > 스킬 옮기기 > 파일로 주고받기): 고른 스킬(폴더의 텍스트 파일 전체)·명령을 JSON 묶음(`format: ai-office-skills`, 상대 경로만)으로 내보내고, 다른 PC에서 묶음을 열어 항목별로 새로 추가·같음·내용 다름을 본 뒤 고른 것만 변경 확인 다이얼로그 → `writeFile`(`source: import`)로 쓴다. 서버는 미리보기만 하고 쓰지 않으며, 그 PC에만 있는 파일은 지우지 않는다. 기기에 묶인 DB·settings·훅 경로는 옮기지 않는다.
 - 구현: 점검 항목은 파일을 바꾸지 않고 "제안 만들기"(래칫 후보로 변환), "무시"(`health_ignore`), "전역으로 올리기"(전역 CLAUDE.md 추가 + 각 프로젝트에서 삭제를 한 다이얼로그에서 승인)로 처리한다. 모순 탐지만 모델을 쓰고 버튼을 눌렀을 때만 실행한다. 차단 훅의 미발동은 삭제를 권하지 않는다.
@@ -280,7 +310,7 @@ Windows `%APPDATA%/ai-office`, macOS·Linux `~/.ai-office`(`AI_OFFICE_DATA_DIR`�
 
 ### 11.2 테이블
 
-마이그레이션은 `packages/server/src/db/migrations/001~015`. 기존 파일은 고치지 않는다.
+마이그레이션은 `packages/server/src/db/migrations/001~017`. 기존 파일은 고치지 않는다.
 
 | 테이블 | 마이그레이션 | 용도 |
 |---|---|---|
@@ -294,12 +324,16 @@ Windows `%APPDATA%/ai-office`, macOS·Linux `~/.ai-office`(`AI_OFFICE_DATA_DIR`�
 | `run_profile` | 013 | 개발 서버 실행 프로필 |
 | `probe`, `probe_result` | 014 | 헬스체크 대상, 1분 집계(7일) |
 | `log_source`, `issue`, `issue_event` | 015 | 로그 출처, 오류 이슈, 샘플(이슈당 20개, 30일) |
+| (정리) | 016 | 래칫의 "아니/아냐" 정정 후보 삭제 |
+| `git_account` | 017 | Git 계정 목록(토큰은 저장하지 않음) |
 
-폐기(005·007에서 삭제): `thread`, `message`, `session`, `task`, `task_event`, `permission_rule`, `permission_req`, `shared_history`, `usage`, `rate_limit`, unit의 role 행. 내 라이브러리는 DB가 아니라 `<dataDir>/library/` 파일이다. 화면·터미널 테마는 브라우저 localStorage에만 있다(20절).
+`ratchet_candidate.status`는 `open`·`pattern`(P18)·`applied`·`rejected`, `signal`에는 `manual`(P18)이 더해졌다(텍스트 열이라 마이그레이션 없음).
+
+폐기(005·007에서 삭제): `thread`, `message`, `session`, `task`, `task_event`, `permission_rule`, `permission_req`, `shared_history`, `usage`, `rate_limit`, unit의 role 행. 내 라이브러리(`<dataDir>/library/` 파일)는 P18에서 기능을 지웠고 기존 폴더는 남겨 둔다. 화면·터미널 테마는 브라우저 localStorage에만 있다(20절).
 
 ### 11.3 API (요약)
 
-라우트는 `packages/server/src/api/`에 있다(약 130개). 접두어별 요약:
+라우트는 `packages/server/src/api/`에 있다(약 150개). 접두어별 요약:
 
 | 접두어 | 파일 | 내용 |
 |---|---|---|
@@ -307,22 +341,24 @@ Windows `%APPDATA%/ai-office`, macOS·Linux `~/.ai-office`(`AI_OFFICE_DATA_DIR`�
 | `/api/projects/:id/terminals`, `/terminal`, `/api/terminals/*`, `/sessions`, `/upload-image` | terminals.ts | 터미널 목록·생성·이름 변경·닫기·확인(seen)·계정 전환, 재개 목록, 이미지 붙여넣기 |
 | `/api/accounts/*` | accounts.ts | 계정 CRUD, 로그인 감지·가져오기, 로그인 pty |
 | `/api/hooks/:event` | hooks.ts | 상태 보고 수신(실제 루프백 전용) |
-| `/api/harness/*` | harness.ts | 파일 목록·읽기·검증·쓰기, 변경 이력·되돌리기, 범위 이동, 최종 설정, 명령 검사, 규칙 미리보기, Claude 수정 요청(assist), 스킬 내보내기·가져오기 미리보기(`export`, `import-preview`) |
+| `/api/harness/*` | harness.ts | 하네스 지도(`map`), 터미널에서 맡기기(`ask-terminal`), 계정 비교(`accounts-compare`), 파일 목록·읽기·검증·쓰기, 변경 이력·되돌리기, 범위 이동, 최종 설정, 명령 검사, 규칙 미리보기, Claude 수정 요청(assist), 스킬 내보내기·가져오기 미리보기(`export`, `import-preview`) |
 | `/api/skill-store/*` | skill-store.ts | 보관함 목록, 묶음 읽기, 올리기 미리보기, 파일 쓰기(올리기·삭제) |
 | `/api/projects/:id/hook-library`, `/api/hooks/library`, `/bootstrap` | hook-library.ts | 훅 라이브러리 상태·미리보기·토글, Bootstrap 계획 |
 | `/api/projects/:id/runs`, `/usage` | runs.ts | 실행기록 목록·상세·도구 상세, 사용 통계 |
-| `/api/ratchet/*` | ratchet.ts | 제안 목록·요약·재분석·상세·수정·분류·거절·적용 기록 |
-| `/api/health/*`, `/api/library/*` | health-library.ts | 하네스 점검·충돌 탐지·무시·제안 만들기, 내 라이브러리 |
+| `/api/ratchet/*` | ratchet.ts | 제안 목록(상태 필터 open·pattern·applied·rejected)·요약·재분석·상세·수정·분류·거절·적용 기록, 패턴 올리기(`:id/promote`), 실행기록 장면으로 제안(`manual`) |
+| `/api/health/*` | health-library.ts | 하네스 점검·충돌 탐지·무시·제안 만들기 (`/api/library/*`는 P18에서 삭제) |
 | `/api/auth/*` | auth.ts | 로그인 상태·로그인·로그아웃, 관리자, 보안 설정, 모드, 세션 끊기 |
 | `/api/ops/overview`, `history`, `processes`, `disks`, `alert-rules`, `disk-usage` | ops.ts | 대시보드·시스템·디스크·경고 기준 |
 | `/api/ops/devservers/*`, `/api/ops/ports*` | ops-devservers.ts | 실행 프로필 CRUD·추천, 시작·중지·재시작, 출력, 포트 목록·종료 |
 | `/api/ops/probes/*`, `/api/ops/git*` | ops-probes-git.ts | 헬스체크 CRUD·지금 확인, Git 현황·fetch |
+| `/api/ops/git/{changes,file,log,commit,pull,push,fetch,resolve,…}`, 브랜치·원격·계정·`init` | ops-git.ts, ops-git-branch.ts | 프로젝트 Git 탭(18.1) |
+| `/api/projects/:id/docs*` | docs.ts | 프로젝트 문서 탭(21절, 읽기 전용) |
 | `/api/ops/log-sources/*`, `/api/ops/issues/*` | ops-issues.ts | 로그 출처, 이슈 목록·요약·상세·상태 변경, 전송 미리보기, Claude 분석, 새 터미널로 열기 |
 | `/api/config`, `/api/health`, `/api/doctor` | config.ts, health.ts | 앱 설정, 서버 생존, 환경 점검 |
 
 WS(`/ws`):
 - 클라이언트 → 서버: `subscribe`, `pty.attach`, `pty.detach`, `pty.input`, `pty.resize`, `ops.watch`
-- 서버 → 클라이언트: `pty.output`, `pty.replay`, `pty.exited`, `terminal.status`, `terminal.removed`, `hook.fired`, `harness.changed`, `ratchet.changed`, `project.created`/`updated`/`deleted`, `unit.updated`/`deleted`, `ops.metrics`, `ops.processes`, `ops.alert`, `ops.devservers`, `ops.probes`, `ops.probe.result`, `ops.git`, `ops.issues`, `ops.issue.new`
+- 서버 → 클라이언트: `pty.output`, `pty.replay`, `pty.exited`, `terminal.status`, `terminal.removed`, `hook.fired`, `harness.changed`, `ratchet.changed`, `project.created`/`updated`/`deleted`/`units_confirmed`, `unit.updated`/`deleted`, `account.login_done`, `ops.metrics`, `ops.processes`, `ops.alert`, `ops.devservers`, `ops.probes`, `ops.probe.result`, `ops.git`, `ops.issues`, `ops.issue.new`
 
 ---
 
@@ -330,7 +366,7 @@ WS(`/ws`):
 
 훅 입력, transcript, settings 스키마, 저장 위치는 Claude Code 버전에 따라 바뀔 수 있다.
 
-- 파서는 `src/claude/hook-input.ts`, `src/claude/transcript.ts`, `src/claude/settings.ts`에만 둔다.
+- 파서는 `src/claude/hook-input.ts`, `src/claude/transcript.ts`·`transcript-reader.ts`에 둔다. settings는 `core/harness/effective.ts`(병합·권한 판정)와 `core/settings-file.ts`(읽기·쓰기)가 다룬다.
 - 각 파서는 `fixtures/`의 실제 샘플로 테스트한다. Claude Code를 업데이트하면 `pnpm test:live`로 샘플을 다시 녹화해 비교한다.
 - doctor에 Claude Code 버전을 표시하고, 확인된 버전 범위를 벗어나면 경고한다.
 
@@ -338,10 +374,10 @@ WS(`/ws`):
 
 ## 13. 보안
 
-- 기본은 127.0.0.1에만 바인드한다. localhost 요청은 토큰 면제(현재 동작), 그 외는 Bearer 토큰. 원격 허용 모드는 19절.
+- 기본은 127.0.0.1에만 바인드한다. 요청 검사는 19절. 브라우저 Origin(WS와 CORS)은 같은 host이거나, 루프백이면서 포트가 서버 포트 또는 `server.webPort`(기본 5173, `AIOFFICE_WEB_PORT`)일 때만 허용한다(2026-12-10: 전에는 아무 localhost 포트나 허용해 다른 로컬 웹 페이지가 터미널에 입력할 수 있었다).
 - `/api/hooks/*`는 localhost 전용으로 제한한다.
-- API 키는 클라이언트로 보낼 때 마스킹한다(구현됨). 훅 보고 payload에 비밀 값이 섞일 수 있으므로 DB 보관 전 `.env` 패턴 값과 키 형태 문자열을 가린다.
-- 이미지 붙여넣기 업로드는 `<root>/.aioffice/uploads/`에 두고 1분 뒤 삭제한다(구현됨). `.aioffice/`는 `.git/info/exclude`에 들어간다.
+- API 키는 클라이언트로 보낼 때 마스킹한다(DB에는 평문). 훅 보고 payload는 DB 보관 전 비밀 값을 가린다(`core/secret-mask.ts`, 오류 이슈 마스킹도 같은 함수 사용).
+- 이미지 붙여넣기 업로드는 `<root>/.aioffice/uploads/`에 두고, 그 프로젝트의 마지막 터미널이 닫히거나 24시간이 지나면 지운다. `.aioffice/`는 `.git/info/exclude`(저장소가 아니면 `.aioffice/.gitignore`)로 커밋에서 뺀다.
 
 ---
 
@@ -349,7 +385,7 @@ WS(`/ws`):
 
 운영 화면(대시보드, 시스템, 오류 이슈, 개발 서버·포트, 헬스체크, Git 현황)은 모두 **전역 화면**이다. 사이드바 "운영" 메뉴 하나 아래 탭으로 묶여 있고, 한 화면에서 모든 프로젝트를 보며 화면 안의 프로젝트 필터로 좁힌다. 예외로 개발 서버는 프로젝트 화면의 "서버" 탭에서도 그 프로젝트만 볼 수 있다.
 
-- 앱은 읽고 보여준다. 쓰는 동작은 사용자가 누른 것만: 개발 서버 시작·중지, 확인 다이얼로그를 거친 프로세스 종료, git fetch. 프로젝트 소스와 로그 파일은 쓰거나 지우지 않는다.
+- 앱은 읽고 보여준다. 쓰는 동작은 사용자가 누른 것만: 개발 서버 시작·중지, 확인 다이얼로그를 거친 프로세스 종료, git fetch, 프로젝트 Git 탭의 작업(18.1). 프로젝트 소스와 로그 파일은 쓰거나 지우지 않는다.
 - OS 차이는 `platform/`(sysinfo, ports, disk, process)에 둔다. Linux는 `/proc`·`/sys`·`ss`, Windows는 `os` 모듈·PowerShell·`netstat`. 새 npm 의존성 없이 구현하고 외부 명령 출력은 zod로 파싱한다.
 - 서버 모듈은 `core/ops/`, 라우트는 `/api/ops/*`. 기존 `/api/health`(서버 생존)와 `core/health.ts`(하네스 점검)와 구분하려고 헬스체크의 코드명은 `probe`다.
 - **과부하 방지**: 호스트 CPU·RAM은 5초마다 가볍게 수집한다. 프로세스 목록·포트·터미널별 사용량처럼 무거운 수집은 누군가 운영 화면을 보고 있을 때만(WS `ops.watch` on/off) 10~15초 주기로 돈다. 대시보드에 앱 자신의 CPU·RAM도 표시한다.
@@ -371,7 +407,7 @@ WS(`/ws`):
 - 상태: 중지 / 시작중 / 실행중(포트 리스닝 확인) / 비정상 종료(종료 코드) / **외부 실행**(`external`: 앱이 띄우지 않았지만 프로필 포트가 열려 있음, 예: IntelliJ로 실행. "외부에서 실행 중"과 점유 PID·프로세스 이름을 보여주고 시작·중지 버튼은 숨긴다. 출력은 그 프로그램에서 보라고 안내하고, 종료는 포트 탭에서 한다). 포트 스캔 한 번으로 모든 프로필 상태를 계산한다.
 - 화면: 전역 운영 > 개발 서버·포트, 그리고 프로젝트 화면의 "서버" 탭(같은 화면을 그 프로젝트로 한정).
 - 포트 목록: 리스닝 TCP 포트, PID, 프로세스, 명령줄, 소속 프로젝트 추정(실행 프로필 → 터미널 프로세스 트리 → 프로세스 cwd). 시작 전 포트 충돌을 검사해 점유 프로세스를 보여준다.
-- 종료는 확인 다이얼로그 필수. 앱 서버 자신과 조상 프로세스, 앱 포트(설정의 서버 포트와 웹 포트)는 종료할 수 없다.
+- 종료는 확인 다이얼로그 필수. 앱 서버 자신과 조상 프로세스, 앱 포트(설정의 서버 포트와 `server.webPort`)는 종료할 수 없다.
 
 ## 17. 오류 이슈
 
@@ -413,3 +449,8 @@ Sentry 방식: 로그 한 줄이 아니라 같은 오류를 묶은 **이슈** �
 - 구현: 화면 코드는 Tailwind 색(zinc, violet, red 등)을 그대로 쓰고, `<html>`에 `data-theme`·`color-scheme`과 Tailwind 색 변수를 덮어쓴다(`packages/web/src/lib/themes.ts`). 라이트는 zinc 단계를 뒤집고, 포인트 색은 violet 변수를 고른 색 단계로 바꾼다. 그래서 테마를 바꿔도 컴포넌트 코드는 수정하지 않는다.
 - 터미널 색상: "화면 테마 따라가기"(기본) + 프리셋 8종(기본 다크·라이트, Dracula, Tokyo Night, One Dark, Solarized Dark·Light, Monokai). 열려 있는 xterm에 즉시 반영하고, 터미널 탭 줄 배경도 `--term-bg`/`--term-fg` 변수로 맞춘다. 글꼴·크기 설정(P1부터 있음)과 같은 "터미널 모양" 섹션에 둔다.
 - 저장: 브라우저 localStorage(`ai-office:settings:appearance`)에만 둔다. 서버·DB 변경은 없고, 기기·브라우저마다 따로다. 첫 렌더 전에 적용해 깜빡임이 없다.
+
+## 21. 프로젝트 문서 탭 (P15, 사용자 요청)
+
+- 프로젝트 화면 "문서" 탭. 루트와 한 단계 아래의 `docs/` 폴더(예: `be/docs`)와 루트 마크다운을 읽기 전용으로 보여 준다(`core/docs.ts`, `/api/projects/:id/docs*`).
+- 마크다운(marked + DOMPurify), PDF, 이미지, 텍스트. 앱은 이 파일을 쓰지 않는다.
