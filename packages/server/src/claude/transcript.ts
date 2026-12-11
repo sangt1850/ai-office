@@ -7,14 +7,14 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
+import { homeDir } from '../platform/paths.js';
 
 export function encodeProjectDir(cwd: string): string {
   return cwd.replace(/[^A-Za-z0-9]/g, '-');
 }
 
 export function defaultClaudeConfigDir(): string {
-  return path.join(os.homedir(), '.claude');
+  return path.join(homeDir(), '.claude');
 }
 
 export function transcriptDir(configDir: string, cwd: string): string {

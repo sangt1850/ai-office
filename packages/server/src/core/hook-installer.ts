@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileTextSync } from '../platform/process.js';
 import { getDataDir } from '../config.js';
 import { readJsonFile, serializeJson, writeJsonFile } from './settings-file.js';
 
@@ -123,13 +123,8 @@ export function ensureLocalIgnored(projectRoot: string, files: string[] = ['.cla
   if (!fs.existsSync(gitDir) || !fs.statSync(gitDir).isDirectory()) return [];
   const added: string[] = [];
   for (const f of files) {
-    let ignored = false;
-    try {
-      execFileSync('git', ['check-ignore', '-q', f], { cwd: projectRoot, stdio: 'ignore', windowsHide: true });
-      ignored = true;
-    } catch {
-      ignored = false;
-    }
+    // exit 0 = ignored, 1 = not ignored, anything else (or no git) = treat as not ignored
+    const ignored = execFileTextSync('git', ['check-ignore', '-q', f], { cwd: projectRoot }).code === 0;
     if (ignored) continue;
     const exclude = path.join(gitDir, 'info', 'exclude');
     fs.mkdirSync(path.dirname(exclude), { recursive: true });

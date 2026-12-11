@@ -1,8 +1,9 @@
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DoctorCheck } from '@ai-office/shared';
 import { getDataDir, loadConfig } from './config.js';
+import { spawnClaude } from './platform/index.js';
+import { execFileText } from './platform/process.js';
 
 function check(name: string, fn: () => string): DoctorCheck {
   try {
@@ -25,27 +26,57 @@ export function hookCompat(versionText: string): string {
   return `확인된 버전(${verified})과 다름: ${m[0]} · 주의`;
 }
 
-export function runDoctor(): DoctorCheck[] {
+/** `claude --version` through the platform launcher (handles claude.cmd, CLAUDE_BIN). Never blocks the event loop. */
+function claudeVersion(timeoutMs = 10_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let child: ReturnType<typeof spawnClaude>['process'];
+    try {
+      child = spawnClaude(['--version'], { configBin: loadConfig().claude.bin }).process;
+    } catch (e) { reject(e instanceof Error ? e : new Error(String(e))); return; }
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch { /* gone */ }
+      reject(new Error(`claude --version timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+    child.stdout?.setEncoding('utf-8');
+    child.stderr?.setEncoding('utf-8');
+    child.stdout?.on('data', (d: string) => { out += d; });
+    child.stderr?.on('data', (d: string) => { err += d; });
+    child.stdin?.end();
+    child.on('error', (e) => { clearTimeout(timer); reject(e); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(out.trim());
+      else reject(new Error((err || out).trim() || `claude --version exited with code ${code ?? 'null'}`));
+    });
+  });
+}
+
+async function checkAsync(name: string, fn: () => Promise<string>): Promise<DoctorCheck> {
+  try {
+    return { name, ok: true, detail: await fn() };
+  } catch (e) {
+    return { name, ok: false, detail: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export async function runDoctor(): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [];
 
-  checks.push(check('claude', () => {
-    const config = loadConfig();
-    const bin = process.env['CLAUDE_BIN'] ?? config.claude.bin;
-    const version = execSync(`${bin} --version`, { encoding: 'utf-8', timeout: 10000 }).trim();
-    return version;
-  }));
-
-  checks.push(check('hook-format', () => {
-    const config = loadConfig();
-    const bin = process.env['CLAUDE_BIN'] ?? config.claude.bin;
-    const raw = execSync(`${bin} --version`, { encoding: 'utf-8', timeout: 10000 }).trim();
-    return hookCompat(raw);
-  }));
-
-  checks.push(check('git', () => {
-    const version = execSync('git --version', { encoding: 'utf-8', timeout: 5000 }).trim();
-    return version;
-  }));
+  // One `claude --version` call feeds both checks
+  const version = claudeVersion();
+  version.catch(() => { /* reported by the checks below */ });
+  const [claudeCheck, hookCheck, gitCheck] = await Promise.all([
+    checkAsync('claude', () => version),
+    checkAsync('hook-format', async () => hookCompat(await version)),
+    checkAsync('git', async () => {
+      const r = await execFileText('git', ['--version'], { timeoutMs: 5000 });
+      if (r.code !== 0 || r.error) throw new Error((r.stderr || r.error?.message || 'git not found').trim());
+      return r.stdout.trim();
+    }),
+  ]);
+  checks.push(claudeCheck, hookCheck, gitCheck);
 
   checks.push(check('node', () => {
     return `Node.js ${process.version}`;

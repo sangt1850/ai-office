@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runFile } from '../../platform/process.js';
+import { pathKey, samePath } from '../../platform/paths.js';
 import { findRepos, repoStatus, storeRepoStatus, operationState, GIT_ENV, type GitRepo } from './git-status.js';
 
 export type ChangeStatus = 'modified' | 'added' | 'deleted' | 'renamed' | 'copied' | 'typechange' | 'untracked' | 'conflict';
@@ -78,7 +79,7 @@ export function cleanError(text: string): string {
 
 /** A registered project's repository (root or a repo inside it). */
 export function resolveRepo(repoPath: string): { projectId: string; projectName: string; root: string; path: string } {
-  const r = findRepos().find((x) => x.path.toLowerCase() === path.resolve(repoPath).toLowerCase());
+  const r = findRepos().find((x) => samePath(x.path, repoPath));
   if (!r) throw new GitError('등록된 프로젝트의 저장소가 아닙니다', 404);
   return r;
 }
@@ -94,7 +95,7 @@ export function safeRel(file: string): string {
 
 const busy = new Set<string>();
 export async function exclusive<T>(repoPath: string, fn: () => Promise<T>): Promise<T> {
-  const key = repoPath.toLowerCase();
+  const key = pathKey(repoPath);
   if (busy.has(key)) throw new GitError('이 저장소에서 다른 Git 작업이 진행 중입니다', 409);
   busy.add(key);
   try { return await fn(); } finally { busy.delete(key); }

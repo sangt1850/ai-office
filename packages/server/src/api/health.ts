@@ -19,7 +19,7 @@ export function registerHealthRoutes(app: FastifyInstance): void {
   });
 
   app.get('/api/doctor', async () => {
-    const checks = runDoctor();
+    const checks = await runDoctor();
     return {
       ok: checks.every(c => c.ok),
       checks,

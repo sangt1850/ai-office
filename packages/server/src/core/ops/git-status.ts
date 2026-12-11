@@ -4,11 +4,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
 import { getDb } from '../../db/index.js';
 import { eventBus } from '../../event-bus.js';
 import { listProjects } from '../project-service.js';
-import { childEnv } from '../../platform/index.js';
+import { execFileText } from '../../platform/process.js';
 
 export interface GitRepo {
   projectId: string;
@@ -92,11 +91,11 @@ export function parseRemote(name: string, raw: string): RemoteInfo | null {
 
 export const GIT_ENV: Record<string, string> = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' };
 
-function git(cwd: string, args: string[], timeoutMs = 10_000): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile('git', args, { cwd, env: childEnv(GIT_ENV), encoding: 'utf-8', timeout: timeoutMs, windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
-      (err, stdout, stderr) => (err ? reject(new Error((stderr || err.message).trim().split('\n').slice(-2).join(' '))) : resolve(stdout)));
-  });
+async function git(cwd: string, args: string[], timeoutMs = 10_000): Promise<string> {
+  const r = await execFileText('git', args, { cwd, env: GIT_ENV, timeoutMs });
+  if (r.code === 0 && !r.error) return r.stdout;
+  const message = r.stderr || r.error?.message || `git ${args[0] ?? ''} exited with code ${r.code ?? 'null'}`;
+  throw new Error(message.trim().split('\n').slice(-2).join(' '));
 }
 
 /** Parse `git status --porcelain=v2 --branch`. */

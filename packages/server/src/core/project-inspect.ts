@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileTextSync } from '../platform/process.js';
 
 export interface FolderInspection {
   path: string;
@@ -16,11 +16,8 @@ export interface FolderInspection {
 }
 
 function git(cwd: string, args: string[]): string | null {
-  try {
-    return execFileSync('git', args, { cwd, encoding: 'utf-8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
-  } catch {
-    return null;
-  }
+  const r = execFileTextSync('git', args, { cwd, timeoutMs: 5000 });
+  return r.code === 0 && !r.error ? r.stdout : null;
 }
 
 /** Pure: shared repos (several authors or a remote) default to personal mode so team files are not touched. */

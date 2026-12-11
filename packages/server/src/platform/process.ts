@@ -3,7 +3,7 @@
  * Linux/macOS: `sh -c` in its own process group so the whole tree can be stopped.
  * Windows: cmd.exe with UTF-8 code page; stopped with taskkill /T.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { childEnv, killProcessTree } from './index.js';
 import { IS_WIN } from './sysinfo.js';
 
@@ -81,4 +81,66 @@ export function runFile(file: string, args: string[], opts: { cwd: string; env?:
     child.stdin.on('error', () => { /* process exited early */ });
     child.stdin.end(opts.input ?? '');
   });
+}
+
+export interface ExecTextResult {
+  /** Exit code; null when the process could not start or was killed (timeout). */
+  code: number | null;
+  stdout: string;
+  stderr: string;
+  /** Set when the process could not start, timed out or produced too much output. */
+  error: Error | null;
+}
+
+export interface ExecTextOptions {
+  cwd?: string;
+  /** Extra variables on top of childEnv() (Claude Code session markers removed). */
+  env?: Record<string, string>;
+  timeoutMs?: number;
+  maxBuffer?: number;
+}
+
+function execErrorCode(err: unknown): number | null {
+  const c = (err as { code?: unknown } | null)?.code;
+  return typeof c === 'number' ? c : null;
+}
+
+/**
+ * Run an executable with an argument list (no shell, no console window) and collect text output.
+ * Never rejects: a non-zero exit, a missing binary or a timeout are reported in the result.
+ */
+export function execFileText(file: string, args: string[], opts: ExecTextOptions = {}): Promise<ExecTextResult> {
+  return new Promise((resolve) => {
+    execFile(file, args, {
+      cwd: opts.cwd,
+      env: childEnv(opts.env ?? {}),
+      encoding: 'utf-8',
+      timeout: opts.timeoutMs ?? 10_000,
+      maxBuffer: opts.maxBuffer ?? 16 * 1024 * 1024,
+      windowsHide: true,
+    }, (err, stdout, stderr) => {
+      if (!err) { resolve({ code: 0, stdout, stderr, error: null }); return; }
+      const code = execErrorCode(err);
+      // A plain non-zero exit is a result, not an error
+      resolve({ code, stdout: stdout ?? '', stderr: stderr ?? '', error: code === null ? err : null });
+    });
+  });
+}
+
+/**
+ * Blocking variant for short, local commands (e.g. `git check-ignore`). Feeds `input` on stdin.
+ * Never throws; see execFileText.
+ */
+export function execFileTextSync(file: string, args: string[], opts: ExecTextOptions & { input?: string } = {}): ExecTextResult {
+  const r = spawnSync(file, args, {
+    cwd: opts.cwd,
+    env: childEnv(opts.env ?? {}),
+    encoding: 'utf-8',
+    input: opts.input,
+    timeout: opts.timeoutMs ?? 10_000,
+    maxBuffer: opts.maxBuffer ?? 16 * 1024 * 1024,
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error ?? null };
 }
