@@ -2,9 +2,9 @@ import { create } from 'zustand';
 import { groupOf, type NavGroup } from '../lib/nav';
 
 export type ProjectTab = 'terminal' | 'harness' | 'runs' | 'servers' | 'git' | 'docs';
-export type AppView = 'project' | 'settings' | 'office' | 'global' | 'proposals' | 'health'
+export type AppView = 'project' | 'settings' | 'office' | 'global' | 'proposals' | 'health' | 'skillshare'
   | 'dashboard' | 'system' | 'devservers' | 'probes' | 'git' | 'issues';
-export type SettingsTab = 'run' | 'appearance' | 'terminal' | 'office' | 'account' | 'skills' | 'security' | 'doctor';
+export type SettingsTab = 'run' | 'appearance' | 'terminal' | 'office' | 'account' | 'security' | 'doctor';
 export type HarnessSection = 'overview' | 'memory' | 'skills' | 'settings' | 'hooks' | 'history' | 'bootstrap';
 
 interface AppState {

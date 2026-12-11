@@ -32,6 +32,7 @@ export const NAV_GROUPS: Record<NavGroup, { label: string; icon: string; tabs: G
       { view: 'global', label: '내 하네스', icon: '◎' },
       { view: 'proposals', label: '제안함', icon: '✦' },
       { view: 'health', label: '하네스 점검', icon: '✓' },
+      { view: 'skillshare', label: '스킬 공유', icon: '⇄' },
     ],
   },
 };

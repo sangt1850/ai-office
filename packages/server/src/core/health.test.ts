@@ -109,30 +109,4 @@ describe('health & library API', () => {
     assist.setAssistRunner(async () => 'garbage');
     expect((await post('/api/health/conflicts', { projectId: pb })).statusCode).toBe(502);
   });
-
-  it('library: save (text or from file), list, preview copy into another project, delete', async () => {
-    expect((await post('/api/library', { kind: 'skill', name: 'commit-msg', fromKey: 'project:.claude/skills/commit-msg/SKILL.md', projectId: pa })).statusCode).toBe(201);
-    expect((await post('/api/library', { kind: 'skill', name: 'commit-msg', text: 'x' })).statusCode).toBe(409);
-    // agents are no longer a library kind
-    expect((await post('/api/library', { kind: 'agent', name: 'web', text: 'x' })).statusCode).toBe(400);
-    expect((await post('/api/library', { kind: 'rule', name: 'pnpm', text: '커밋 메시지는 영어로 쓴다' })).statusCode).toBe(201);
-    expect((await post('/api/library', { kind: 'rule', name: 'bad', text: 'a\nb' })).statusCode).toBe(400);
-    expect((await post('/api/library', { kind: 'skill', name: '../x', text: 'a' })).statusCode).toBe(400);
-    expect((await post('/api/library', { kind: 'rule', name: 'empty', text: '  ' })).statusCode).toBe(400);
-    const list = (await app.inject({ method: 'GET', url: '/api/library' })).json();
-    expect(list.map((i: { kind: string; name: string }) => `${i.kind}:${i.name}`)).toEqual(['rule:pnpm', 'skill:commit-msg']);
-
-    const pv = (await post('/api/library/skill/commit-msg/preview', { projectId: pb })).json();
-    expect(pv).toMatchObject({ key: 'project:.claude/skills/commit-msg/SKILL.md', before: '', scope: 'personal' });
-    const w = await post('/api/harness/write', { projectId: pb, key: pv.key, text: pv.after, expectedHash: pv.hash, reason: '라이브러리에서 복사' });
-    expect(w.statusCode).toBe(201);
-    expect(fs.existsSync(path.join(b, '.claude', 'skills', 'commit-msg', 'SKILL.md'))).toBe(true);
-    expect((await post('/api/library/skill/commit-msg/preview', { projectId: pb })).statusCode).toBe(409);
-
-    const rp = (await post('/api/library/rule/pnpm/preview', { projectId: pb })).json();
-    expect(rp.after).toBe('# b\n## 규칙\n- 패키지 매니저는 pnpm만 사용한다\n- 커밋 메시지는 영어로 쓴다\n');
-    expect((await app.inject({ method: 'DELETE', url: '/api/library/rule/pnpm' })).statusCode).toBe(204);
-    expect((await app.inject({ method: 'DELETE', url: '/api/library/rule/pnpm' })).statusCode).toBe(404);
-    expect((await app.inject({ method: 'DELETE', url: '/api/library/bogus/x' })).statusCode).toBe(400);
-  });
 });

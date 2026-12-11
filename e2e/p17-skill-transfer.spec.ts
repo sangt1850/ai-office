@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CLAUDE_CFG, DATA, createProject } from './helpers';
+import { CLAUDE_CFG, DATA, createProject, openScreen } from './helpers';
 
 const STORE = path.join(DATA, 'skill-store');
 
@@ -13,8 +13,7 @@ const put = (base: string, rel: string, text: string) => {
 
 async function openTransfer(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: '설정' }).first().click();
-  await page.getByRole('tab', { name: '스킬 옮기기' }).click();
+  await openScreen(page, '스킬 공유');
   await expect(page.getByTestId('skill-transfer')).toBeVisible();
 }
 

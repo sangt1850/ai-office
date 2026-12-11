@@ -9,6 +9,7 @@ import { OfficeView } from './office/OfficeView';
 import { GlobalView } from './GlobalView';
 import { ProposalsView } from './ProposalsView';
 import { HealthView } from './HealthView';
+import { SkillTransfer } from './SkillTransfer';
 import { DashboardView } from './ops/DashboardView';
 import { SystemView } from './ops/SystemView';
 import { DevServersView } from './ops/DevServersView';
@@ -145,7 +146,17 @@ const GROUP_SCREENS: Partial<Record<AppView, () => React.JSX.Element>> = {
   global: GlobalView,
   proposals: ProposalsView,
   health: HealthView,
+  skillshare: SkillShareView,
 };
+
+function SkillShareView() {
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-5 space-y-4">
+      <h1 className="text-[22px] leading-6 font-semibold text-zinc-100">스킬 공유</h1>
+      <SkillTransfer />
+    </div>
+  );
+}
 
 /** A sidebar menu (운영, 하네스): a tab bar over the selected screen. */
 function GroupScreen({ group, view }: { group: NavGroup; view: AppView }) {

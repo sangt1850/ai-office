@@ -84,7 +84,7 @@ export function writeTranscript(rootPath: string, sessionId: string, prompt: str
 
 const MENU_OF: Record<string, '운영' | '하네스'> = {
   '대시보드': '운영', '시스템': '운영', '오류 이슈': '운영', '개발 서버·포트': '운영', '헬스체크': '운영', 'Git 현황': '운영',
-  '내 하네스': '하네스', '제안함': '하네스', '하네스 점검': '하네스',
+  '내 하네스': '하네스', '제안함': '하네스', '하네스 점검': '하네스', '스킬 공유': '하네스',
 };
 
 /** Open a screen under a sidebar menu: click the menu (운영 / 하네스), then its tab. */

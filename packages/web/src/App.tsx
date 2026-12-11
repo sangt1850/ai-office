@@ -51,7 +51,6 @@ function ErrorScreen({ message }: { message: string }) {
 
 function MainApp() {
   const { currentProjectId, setProject } = useAppStore();
-  void currentProjectId;
   const [doctor, setDoctor] = useState<{ ok: boolean; checks: DoctorCheck[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hasProjects, setHasProjects] = useState<boolean | null>(null);
