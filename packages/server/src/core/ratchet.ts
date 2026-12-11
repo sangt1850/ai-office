@@ -2,8 +2,13 @@
  * Ratchet: turn repeated mistakes into harness changes the user approves.
  * signal (transcripts + hook events) → candidate (classified, with a prescription)
  * → draft (rule line inserted into the current file, or a library hook toggle)
- * → user approves through the normal write path → applied. Rejected fingerprints
- * are never proposed again.
+ * → user approves through the normal write path (or asks Claude in a terminal) → applied.
+ * Rejected fingerprints are never proposed again.
+ *
+ * Precision first (2026-12-10, real use: 53 of 54 automatic proposals were rejected as noise):
+ * only signals with a clear fix become open proposals (failing hooks, health findings, scenes the user
+ * marked in the run log). Heuristic signals (repeated tool errors and denials, corrections, gate and
+ * guard blocks) are stored as `pattern`: listed without a badge, turned into a proposal on request.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +24,10 @@ import { verdict as dangerVerdict } from './danger.js';
 import { callModel } from './harness/assist.js';
 import { eventBus } from '../event-bus.js';
 
-export type Signal = 'repeat-error' | 'repeat-denial' | 'correction' | 'gate' | 'guard' | 'health' | 'hook-error';
+export type Signal = 'repeat-error' | 'repeat-denial' | 'correction' | 'gate' | 'guard' | 'health' | 'hook-error' | 'manual';
+export type Status = 'open' | 'applied' | 'rejected' | 'pattern';
+/** Signals that become open proposals by themselves; the rest are stored as patterns. */
+export const PRECISE_SIGNALS: ReadonlySet<Signal> = new Set<Signal>(['hook-error', 'health', 'manual']);
 export type Category = 'unknown' | 'violated' | 'unaware' | 'invisible';
 /** rule: insert a line, hook: enable a library hook, delete: remove the file, edit: free edit (draft starts as the current file) */
 /** unhook: remove a failing hook from a settings file (its hook key is kept in `rule`, see hookKeyFor) */
@@ -50,7 +58,7 @@ export interface Candidate {
   customDraft: string | null;
   evidence: Evidence[];
   occurrences: number;
-  status: 'open' | 'applied' | 'rejected';
+  status: Status;
   rejectReason: string | null;
   changeId: number | null;
   createdAt: string;
@@ -70,9 +78,19 @@ export const CORRECTION = /^(그거\s*말고|하지\s*마|하지마|멈춰|다�
 interface RawSignal { signal: Signal; key: string; evidence: Evidence; detail: string }
 
 function cmdKey(text: string): string {
-  // "Bash npm install --x" → "Bash npm install"
-  const parts = text.trim().split(/\s+/);
+  // "Bash npm install --x" → "Bash npm install"; "Bash cd /x && pnpm test" → "Bash pnpm test"
+  const parts = text.trim().replace(/^(\S+)\s+(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*)+/, '$1 ').split(/\s+/);
   return parts.slice(0, 3).join(' ');
+}
+
+/**
+ * Tool errors that say nothing about the project: the user said no, a permission or classifier
+ * refused, the tool was misused (old_string not found…), or the command was only a `cd`.
+ */
+export function noiseError(text: string, result: string): boolean {
+  if (/doesn't want to proceed|was denied|denied by|rejected|classifier|interrupted|<tool_use_error>|no task found/i.test(result)) return true;
+  const cmd = text.trim().replace(/^\S+\s+/, '');
+  return /^cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*;?\s*$/.test(cmd);
 }
 
 /**
@@ -97,9 +115,9 @@ export function signalsFromTimeline(sessionId: string, timeline: TimelineItem[])
     if (pending && i.kind === 'text') pending.lastText = i.text.replace(/\s+/g, ' ').trim();
     if (i.kind === 'prompt') { closeCorrection(out, pending); pending = null; }
     if (i.kind === 'tool') {
-      if (i.denial === 'permission-rule' || i.denial === 'interrupted') {
+      if (i.denial === 'permission-rule') {
         out.push({ signal: 'repeat-denial', key: cmdKey(i.text), evidence: { sessionId, at: i.at, text: i.text, toolUseId: i.toolUseId }, detail: i.denial });
-      } else if (i.isError) {
+      } else if (i.isError && !noiseError(i.text, i.result ?? '')) {
         out.push({ signal: 'repeat-error', key: cmdKey(i.text), evidence: { sessionId, at: i.at, text: `${i.text} → ${(i.result ?? '').split('\n')[0]}`, toolUseId: i.toolUseId }, detail: (i.result ?? '').split('\n')[0] ?? '' });
       }
       lastAction = i;
@@ -291,7 +309,7 @@ export function listCandidates(projectId?: string, status?: string): Candidate[]
   const args: unknown[] = [];
   if (projectId) { where.push('project_id = ?'); args.push(projectId); }
   if (status) { where.push('status = ?'); args.push(status); }
-  const rows = db.prepare(`SELECT * FROM ratchet_candidate ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, occurrences DESC, id DESC`).all(...args);
+  const rows = db.prepare(`SELECT * FROM ratchet_candidate ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'pattern' THEN 1 ELSE 2 END, occurrences DESC, id DESC`).all(...args);
   const n = names();
   return rows.map((r) => rowToCandidate(r, n));
 }
@@ -302,6 +320,7 @@ export function getCandidate(id: number): Candidate {
   return rowToCandidate(r, names());
 }
 
+/** Open proposals per project (the badge). Patterns are not counted. */
 export function openCounts(): Record<string, number> {
   const rows = getDb().prepare(`SELECT project_id, COUNT(*) AS n FROM ratchet_candidate WHERE status = 'open' GROUP BY project_id`).all();
   return Object.fromEntries(rows.map((r) => [r['project_id'] as string, Number(r['n'])]));
@@ -310,7 +329,7 @@ export function openCounts(): Record<string, number> {
 const MIN_REPEAT = 2;
 
 /** Scan recent sessions and hook events of one project; upsert candidates. */
-export async function scanProject(projectId: string, days = 7): Promise<{ created: number; updated: number }> {
+export async function scanProject(projectId: string, days = 7): Promise<{ created: number; updated: number; patterns: number }> {
   const p = getProject(projectId);
   if (!p) throw Object.assign(new Error('Project not found'), { status: 404 });
   const since = Date.now() - days * 86400_000;
@@ -338,6 +357,7 @@ export async function scanProject(projectId: string, days = 7): Promise<{ create
   const db = getDb();
   let created = 0;
   let updated = 0;
+  let patterns = 0;
   for (const [fp, list] of groups) {
     const first = list[0]!;
     const needsRepeat = first.signal === 'repeat-error' || first.signal === 'repeat-denial' || first.signal === 'guard' || first.signal === 'hook-error';
@@ -356,7 +376,7 @@ export async function scanProject(projectId: string, days = 7): Promise<{ create
     const existing = db.prepare(`SELECT id, status, occurrences FROM ratchet_candidate WHERE project_id = ? AND fingerprint = ?`).get(projectId, fp);
     const evidence = JSON.stringify(list.slice(-5).map((s) => s.evidence));
     if (existing) {
-      if (existing['status'] === 'open' && Number(existing['occurrences']) !== list.length) {
+      if ((existing['status'] === 'open' || existing['status'] === 'pattern') && Number(existing['occurrences']) !== list.length) {
         db.prepare(`UPDATE ratchet_candidate SET occurrences = ?, evidence_json = ?, updated_at = datetime('now') WHERE id = ?`).run(list.length, evidence, existing['id'] as number);
         updated++;
       }
@@ -365,11 +385,36 @@ export async function scanProject(projectId: string, days = 7): Promise<{ create
     const d = hookTarget
       ? hookErrorDraft(first.key, first.detail, hookTarget)
       : defaultDraft(first.signal, first.key, first.detail, { root: p.rootPath, mode: p.harnessMode, installedHooks: installed });
-    db.prepare(`INSERT INTO ratchet_candidate (project_id, fingerprint, signal, category, title, prescription, action, target_key, rule, hook_id, evidence_json, occurrences) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(projectId, fp, first.signal, d.category, d.title, d.prescription, d.action, d.targetKey, d.rule, d.hookId, evidence, list.length);
-    created++;
+    const status: Status = PRECISE_SIGNALS.has(first.signal) ? 'open' : 'pattern';
+    db.prepare(`INSERT INTO ratchet_candidate (project_id, fingerprint, signal, category, title, prescription, action, target_key, rule, hook_id, evidence_json, occurrences, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(projectId, fp, first.signal, d.category, d.title, d.prescription, d.action, d.targetKey, d.rule, d.hookId, evidence, list.length, status);
+    if (status === 'open') created++; else patterns++;
   }
-  return { created, updated };
+  return { created, updated, patterns };
+}
+
+/** Turn a pattern into an open proposal (the user asked for it). */
+export function promote(id: number): Candidate {
+  const c = getCandidate(id);
+  if (c.status !== 'pattern') throw Object.assign(new Error('패턴만 제안으로 만들 수 있습니다'), { status: 409 });
+  getDb().prepare(`UPDATE ratchet_candidate SET status = 'open', updated_at = datetime('now') WHERE id = ?`).run(id);
+  return getCandidate(id);
+}
+
+/** A scene the user marked in the run log ("이 장면을 규칙으로"). */
+export function proposeFromScene(input: { projectId: string; sessionId: string; at: string | null; text: string; toolUseId?: string | null; note?: string | null }): Candidate {
+  const p = getProject(input.projectId);
+  if (!p) throw Object.assign(new Error('Project not found'), { status: 404 });
+  const fp = `manual:${input.sessionId}:${input.toolUseId ?? input.at ?? input.text.slice(0, 40)}`;
+  const db = getDb();
+  const existing = db.prepare(`SELECT id FROM ratchet_candidate WHERE project_id = ? AND fingerprint = ?`).get(input.projectId, fp);
+  if (existing) return getCandidate(Number(existing['id']));
+  const evidence: Evidence[] = [{ sessionId: input.sessionId, at: input.at, text: input.text.slice(0, 600), toolUseId: input.toolUseId ?? null }];
+  if (input.note?.trim()) evidence.push({ sessionId: null, at: null, text: `사용자 메모: ${input.note.trim().slice(0, 300)}` });
+  const short = input.text.replace(/\s+/g, ' ').slice(0, 60);
+  const r = db.prepare(`INSERT INTO ratchet_candidate (project_id, fingerprint, signal, category, title, prescription, action, target_key, rule, evidence_json, occurrences, status) VALUES (?, ?, 'manual', 'unknown', ?, ?, 'rule', ?, NULL, ?, 1, 'open')`)
+    .run(input.projectId, fp, `실행기록에서 고른 장면: ${short}`, '"Claude로 규칙 쓰기" 또는 "터미널에서 고치기"로 규칙을 만드세요', memoryTarget(p.rootPath, p.harnessMode), JSON.stringify(evidence));
+  return getCandidate(Number(r.lastInsertRowid));
 }
 
 /** Create (or return) a proposal from a health finding. */
@@ -397,19 +442,21 @@ export function scheduleScan(projectId: string, delayMs = 15_000): void {
   pendingScans.set(projectId, t);
 }
 
-export async function scanAll(days = 7): Promise<{ created: number; updated: number }> {
+export async function scanAll(days = 7): Promise<{ created: number; updated: number; patterns: number }> {
   let created = 0;
   let updated = 0;
+  let patterns = 0;
   for (const p of listProjects()) {
     try {
       const r = await scanProject(p.id, days);
       created += r.created;
       updated += r.updated;
+      patterns += r.patterns;
     } catch (err) {
       console.error('[ratchet] scan failed for', p.name, err);
     }
   }
-  return { created, updated };
+  return { created, updated, patterns };
 }
 
 // ---------------------------------------------------------------------------
@@ -465,14 +512,14 @@ export function saveDraft(id: number, draft: string | null): Candidate {
 
 export function reject(id: number, reason: string | null): Candidate {
   const c = getCandidate(id);
-  if (c.status !== 'open') throw Object.assign(new Error('이미 처리된 제안입니다'), { status: 409 });
+  if (c.status !== 'open' && c.status !== 'pattern') throw Object.assign(new Error('이미 처리된 제안입니다'), { status: 409 });
   getDb().prepare(`UPDATE ratchet_candidate SET status = 'rejected', reject_reason = ?, updated_at = datetime('now') WHERE id = ?`).run(reason, id);
   return getCandidate(id);
 }
 
 export function markApplied(id: number, changeId: number | null): Candidate {
   const c = getCandidate(id);
-  if (c.status !== 'open') throw Object.assign(new Error('이미 처리된 제안입니다'), { status: 409 });
+  if (c.status !== 'open' && c.status !== 'pattern') throw Object.assign(new Error('이미 처리된 제안입니다'), { status: 409 });
   getDb().prepare(`UPDATE ratchet_candidate SET status = 'applied', change_id = ?, updated_at = datetime('now') WHERE id = ?`).run(changeId, id);
   return getCandidate(id);
 }

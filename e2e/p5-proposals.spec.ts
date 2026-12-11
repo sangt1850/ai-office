@@ -27,6 +27,18 @@ test('proposals: scan, badges, evidence link, chat draft, approve, reject, hook 
   await page.goto('/');
   await openScreen(page, '제안함');
   await expect(page.getByRole('heading', { name: '제안함' })).toBeVisible();
+  // heuristic signals are only patterns: no open proposal, no badge
+  await expect(page.getByTestId('nav-badge-proposals')).toHaveCount(0);
+  await page.getByTestId('tab-pattern').click();
+  await expect(page.getByTestId('proposal-item')).toHaveCount(4);
+  await page.getByRole('button', { name: '열린 제안' }).click();
+  await expect(page.getByTestId('proposal-item')).toHaveCount(0);
+  for (const t of ['npm 사용으로 실패 반복', 'git push', '사용자 정정', '검사 실패']) {
+    await page.getByTestId('tab-pattern').click();
+    await page.getByTestId('proposal-item').filter({ hasText: t }).click();
+    await page.getByTestId('pattern-promote').click();
+  }
+  await expect(page.getByRole('button', { name: '열린 제안' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('proposal-item')).toHaveCount(4);
   await expect(page.getByTestId('nav-badge-proposals')).toHaveText('4');
   await expect(page.getByTestId('project-proposals-래칫테스트')).toHaveText('제안 4');
@@ -113,7 +125,7 @@ test('proposals empty state', async ({ page, request }) => {
   await createProject(request, '깨끗함');
   await page.goto('/');
   await openScreen(page, '제안함');
-  await expect(page.getByText('열린 제안이 없습니다. 실수가 반복되면 여기에 쌓입니다.')).toBeVisible();
+  await expect(page.getByText(/열린 제안이 없습니다\. 실행기록에서 장면을 골라/)).toBeVisible();
 });
 
 test('a crashing hook (script gone) shows up as a proposal and is removed from the global settings after approval', async ({ page, request }) => {

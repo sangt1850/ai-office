@@ -43,6 +43,25 @@ export function RunsView({ projectId }: { projectId: string }) {
   const [phonePane, setPhonePane] = useState<'list' | 'detail'>('list');
 
   const focus = useAppStore((s) => s.runsFocus);
+  const setCurrentView = useAppStore((s) => s.setCurrentView);
+  const [marked, setMarked] = useState<string | null>(null);
+
+  /** "이 장면을 규칙으로": the user picks a moment worth a harness rule; it becomes an open proposal */
+  async function markScene(text: string, at: string | null, toolUseId: string | null) {
+    if (!sel) return;
+    try {
+      await api('/api/ratchet/manual', { method: 'POST', body: JSON.stringify({ projectId, sessionId: sel, at, text: text.slice(0, 5000), toolUseId }) });
+      setMarked('제안함에 넣었습니다. 제안함에서 규칙을 쓰거나 터미널에서 고칠 수 있습니다.');
+    } catch (e) { setError(apiError(e).message); }
+  }
+  /** a prompt with what Claude did right before it (corrections make sense only with that) */
+  function sceneOf(idx: number): string {
+    const tl = detail?.timeline ?? [];
+    const item = items[idx]!;
+    const at = tl.indexOf(item);
+    const before = at > 0 ? tl.slice(Math.max(0, at - 3), at).filter((x) => x.kind === 'tool' || x.kind === 'text').map((x) => `직전: ${x.text.slice(0, 200)}`) : [];
+    return [...before, `사용자: ${item.text}`].join('\n');
+  }
   const load = () => {
     setLoading(true);
     api<Overview>(`/api/projects/${projectId}/runs`).then((o) => {
@@ -142,6 +161,13 @@ export function RunsView({ projectId }: { projectId: string }) {
             </div>
             <div className="relative flex flex-1 min-h-0">
               <ol className="flex-1 min-w-0 overflow-y-auto p-3 space-y-0.5 text-[14px]" data-testid="run-timeline">
+                {marked && (
+                  <li role="status" className="flex items-center gap-3 px-3 py-2 mb-1 rounded-lg bg-emerald-950 border border-emerald-800 text-[14px] text-emerald-100">
+                    <span className="flex-1">{marked}</span>
+                    <button className="text-blue-300 hover:text-blue-200" onClick={() => setCurrentView('proposals')}>제안함 보기</button>
+                    <button aria-label="알림 닫기" className="text-zinc-400 hover:text-zinc-100" onClick={() => setMarked(null)}>×</button>
+                  </li>
+                )}
                 {items.map((i, idx) => (
                   <li key={idx}>
                     {i.kind === 'tool' ? (
@@ -154,11 +180,15 @@ export function RunsView({ projectId }: { projectId: string }) {
                             : i.durationMs ? <span className="text-zinc-400 shrink-0">{formatDuration(i.durationMs)}</span> : null}
                       </button>
                     ) : (
-                      <div className={`flex gap-2.5 px-2.5 py-1.5 ${i.kind === 'prompt' ? 'text-zinc-100 font-medium' : i.kind === 'text' ? 'text-zinc-400' : i.kind === 'api_error' || i.kind === 'hook_error' ? 'text-red-300' : 'text-zinc-400'}`}>
+                      <div className={`group flex gap-2.5 px-2.5 py-1.5 ${i.kind === 'prompt' ? 'text-zinc-100 font-medium' : i.kind === 'text' ? 'text-zinc-400' : i.kind === 'api_error' || i.kind === 'hook_error' ? 'text-red-300' : 'text-zinc-400'}`}>
                         <span className="text-zinc-400 w-[64px] shrink-0 font-normal">{time(i.at)}</span>
                         <span className="flex-1 min-w-0 whitespace-pre-wrap break-words">
                           {i.kind === 'prompt' ? `사용자: ${i.text}` : i.kind === 'turn_end' ? `턴 종료${i.durationMs ? ` · ${formatDuration(i.durationMs)}` : ''}` : i.text}
                         </span>
+                        {(i.kind === 'prompt' || i.kind === 'hook_error' || i.kind === 'gate') && (
+                          <button onClick={() => void markScene(i.kind === 'prompt' ? sceneOf(idx) : i.text, i.at, null)} data-testid="run-mark"
+                            className="shrink-0 self-start text-[13px] font-normal text-blue-300 hover:text-blue-200 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100">규칙으로</button>
+                        )}
                       </div>
                     )}
                   </li>
@@ -178,6 +208,8 @@ export function RunsView({ projectId }: { projectId: string }) {
                       <pre className="m-0 p-3 bg-sunken rounded-lg font-mono text-[13px] whitespace-pre-wrap break-all text-zinc-300">{tool.d.input}</pre>
                       <div className="text-[13px] text-zinc-400">RESULT{tool.d.denial ? ` · ${DENIAL[tool.d.denial] ?? tool.d.denial}` : tool.d.isError ? ' · 오류' : ''}</div>
                       <pre className={`m-0 p-3 rounded-lg font-mono text-[13px] whitespace-pre-wrap break-all ${tool.d.isError ? 'bg-amber-950/40 text-amber-100' : 'bg-sunken text-zinc-300'}`}>{tool.d.result || '(결과 없음)'}</pre>
+                      <button className="btn btn-sm btn-default" data-testid="run-tool-mark"
+                        onClick={() => tool.d && void markScene(`${tool.d.name} ${tool.d.input.slice(0, 600)} → ${(tool.d.result || '').split('\n').slice(0, 3).join(' ').slice(0, 300)}`, null, tool.id)}>이 장면을 규칙으로</button>
                     </>
                   )}
                 </aside>

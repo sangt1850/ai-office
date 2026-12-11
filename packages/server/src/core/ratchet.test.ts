@@ -33,6 +33,14 @@ describe('pure helpers', async () => {
     }
   });
 
+  it('noiseError skips refusals, misuse and bare cd', () => {
+    expect(r.noiseError('Bash cd C:/x', 'Exit code 1')).toBe(true);
+    expect(r.noiseError('ExitPlanMode', "The user doesn't want to proceed with this tool use.")).toBe(true);
+    expect(r.noiseError('Edit a.ts', '<tool_use_error>String to replace not found</tool_use_error>')).toBe(true);
+    expect(r.noiseError('Bash sed -i x', 'The server-side auto mode classifier gave no verdict')).toBe(true);
+    expect(r.noiseError('Bash npm install', 'npm ERR! code ERESOLVE')).toBe(false);
+  });
+
   it('signalsFromTimeline', () => {
     const s = r.signalsFromTimeline('s1', [
       { kind: 'tool', at: 't1', text: 'Bash npm install --save x', isError: true, result: 'npm ERR!\nmore', toolUseId: 'a' },
@@ -102,17 +110,37 @@ describe('ratchet API', () => {
 
   const post = (url: string, payload: unknown = {}) => app.inject({ method: 'POST', url, payload: payload as Record<string, unknown> });
 
-  it('scan creates candidates from repeated signals, idempotently', async () => {
+  it('scan stores heuristic signals as patterns (no badge), idempotently', async () => {
     const r = (await post('/api/ratchet/scan', { projectId })).json();
-    expect(r.created).toBe(4);
+    expect(r).toMatchObject({ created: 0, patterns: 4 });
     const list = (await app.inject({ method: 'GET', url: `/api/ratchet?projectId=${projectId}` })).json();
     const by = (sig: string) => list.find((c: { signal: string }) => c.signal === sig);
     expect(by('repeat-error')).toMatchObject({ title: 'npm 사용으로 실패 반복', category: 'unknown', action: 'rule', occurrences: 2, rule: '패키지 매니저는 pnpm만 사용한다 (npm, yarn 금지)', targetKey: 'project:CLAUDE.md' });
     expect(by('repeat-denial')).toMatchObject({ category: 'violated', action: 'hook', hookId: 'guard-dangerous', occurrences: 2 });
     expect(by('correction')).toMatchObject({ signal: 'correction', occurrences: 2 });
     expect(by('gate')).toMatchObject({ category: 'unaware' });
-    expect((await post('/api/ratchet/scan', { projectId })).json()).toEqual({ created: 0, updated: 0 });
-    expect((await app.inject({ method: 'GET', url: '/api/ratchet/summary' })).json()).toEqual({ [projectId]: 4 });
+    expect(list.every((c: { status: string }) => c.status === 'pattern')).toBe(true);
+    expect((await post('/api/ratchet/scan', { projectId })).json()).toEqual({ created: 0, updated: 0, patterns: 0 });
+    // patterns are not counted on the badge
+    expect((await app.inject({ method: 'GET', url: '/api/ratchet/summary' })).json()).toEqual({});
+    // the user promotes one → it becomes an open proposal
+    const pr = (await post(`/api/ratchet/${by('repeat-error').id}/promote`, {})).json();
+    expect(pr.status).toBe('open');
+    expect((await post(`/api/ratchet/${by('repeat-error').id}/promote`, {})).statusCode).toBe(409);
+    expect((await app.inject({ method: 'GET', url: '/api/ratchet/summary' })).json()).toEqual({ [projectId]: 1 });
+    expect((await app.inject({ method: 'GET', url: `/api/ratchet?projectId=${projectId}&status=pattern` })).json()).toHaveLength(3);
+    expect((await app.inject({ method: 'GET', url: '/api/ratchet?status=bogus' })).statusCode).toBe(400);
+  });
+
+  it('a scene picked in the run log becomes an open proposal once', async () => {
+    const body = { projectId, sessionId: 's9', at: '2026-12-10T00:00:00Z', text: '사용자: 그 폴더 말고 web-api에서 해', toolUseId: null, note: 'web-api 위치' };
+    const c = (await post('/api/ratchet/manual', body)).json();
+    expect(c).toMatchObject({ signal: 'manual', status: 'open', action: 'rule', rule: null, targetKey: 'project:CLAUDE.md' });
+    expect(c.evidence[1].text).toContain('web-api 위치');
+    expect((await post('/api/ratchet/manual', body)).json().id).toBe(c.id);
+    expect((await post('/api/ratchet/manual', { projectId, sessionId: 's9' })).statusCode).toBe(400);
+    expect((await post('/api/ratchet/manual', { ...body, projectId: 'nope' })).statusCode).toBe(404);
+    await post(`/api/ratchet/${c.id}/reject`, {});
   });
 
   it('draft inserts the rule into the live file; custom draft is kept until cleared', async () => {
@@ -173,7 +201,7 @@ describe('ratchet API', () => {
 
     // rescan: nothing new, rejected/applied untouched
     expect((await post('/api/ratchet/scan', { projectId })).json().created).toBe(0);
-    const after = (await app.inject({ method: 'GET', url: `/api/ratchet?projectId=${projectId}&status=open` })).json();
+    const after = (await app.inject({ method: 'GET', url: `/api/ratchet?projectId=${projectId}&status=pattern` })).json();
     expect(after.map((x: { signal: string }) => x.signal).sort()).toEqual(['correction', 'repeat-denial']);
     expect((await app.inject({ method: 'GET', url: '/api/ratchet/999' })).statusCode).toBe(404);
   });
@@ -182,7 +210,7 @@ describe('ratchet API', () => {
     for (let i = 0; i < 2; i++) {
       await post('/api/hooks/library', { terminalId: 't', projectId, hookId: 'guard-secrets', detail: 'AI Office 비밀 파일 보호: 비밀 파일은 열거나 고치지 않습니다: C:/x/.env' });
     }
-    expect((await post('/api/ratchet/scan', { projectId })).json().created).toBe(1);
+    expect((await post('/api/ratchet/scan', { projectId })).json()).toMatchObject({ created: 0, patterns: 1 });
     const g = (await app.inject({ method: 'GET', url: `/api/ratchet?projectId=${projectId}` })).json().find((x: { signal: string }) => x.signal === 'guard');
     expect(g).toMatchObject({ occurrences: 2, category: 'unknown' });
   });
