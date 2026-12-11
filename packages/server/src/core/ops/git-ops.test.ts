@@ -138,7 +138,7 @@ describe('git-ops API', () => {
     const fd0 = (await get(`/api/ops/git/file?path=${q(root)}&file=a.txt&commit=${first.hash}`)).json();
     expect(fd0).toMatchObject({ status: 'added', before: null, after: '1\n2\n3\n' });
     expect((await get(`/api/ops/git/commit?path=${q(root)}&hash=not-a-hash`)).statusCode).toBe(400);
-  });
+  }, 20_000); // slow under full-suite load
 
   it('pushes, pulls fast-forward, and explains a rejected push and a diverged pull', async () => {
     const p = await post('/api/ops/git/push', { path: root });

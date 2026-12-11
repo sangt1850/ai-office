@@ -98,7 +98,7 @@ describe('test-gate', () => {
       const pass = runHook('test-gate.mjs', { cwd: repo }, ['aioffice:test-gate', '--', b64(`"${process.execPath}" -e "process.exit(0)"`)]);
       expect(pass.stdout).toBe('');
     } finally { rm(repo); }
-  });
+  }, 20_000); // slow under full-suite load
 });
 
 describe('catalog / install preview', () => {

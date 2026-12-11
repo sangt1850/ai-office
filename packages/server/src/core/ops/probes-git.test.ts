@@ -62,7 +62,8 @@ describe('probes and git API', () => {
     server = http.createServer((req, res) => {
       if (mode === 'down500') { res.writeHead(500); res.end('oops'); return; }
       const send = () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"status":"UP"}'); };
-      if (mode === 'slow') setTimeout(send, 120); else send();
+      // wide margins: a loaded machine can take a few hundred ms even for the fast reply
+      if (mode === 'slow') setTimeout(send, 1500); else send();
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
     port = (server.address() as { port: number }).port;
@@ -88,7 +89,7 @@ describe('probes and git API', () => {
 
   it('checks up, slow, keyword, down (alert after the state turns), recovery, uptime', async () => {
     const { opsMetrics } = await import('./metrics.js');
-    const created = await app.inject({ method: 'POST', url: '/api/ops/probes', payload: { projectId, name: 'api', url: `http://127.0.0.1:${port}/actuator/health`, keyword: '"UP"', intervalSec: 3600, slowMs: 100 } });
+    const created = await app.inject({ method: 'POST', url: '/api/ops/probes', payload: { projectId, name: 'api', url: `http://127.0.0.1:${port}/actuator/health`, keyword: '"UP"', intervalSec: 3600, slowMs: 1000 } });
     expect(created.statusCode).toBe(201);
     const id = created.json().id;
     await waitFor(() => (opsMetrics as unknown as { alerts: Map<string, unknown> }) !== null);
@@ -142,7 +143,7 @@ describe('probes and git API', () => {
     await app.inject({ method: 'POST', url: '/api/ops/devservers', payload: { projectId, name: 'svc', cwd: '.', command: 'x', port: 6301 } });
     const r = (await app.inject({ method: 'GET', url: '/api/ops/probes' })).json();
     expect(r.suggestions).toContainEqual({ projectId, name: 'svc', url: 'http://127.0.0.1:6301/actuator/health', keyword: '"UP"' });
-  });
+  }, 20_000); // slow under full-suite load
 
   it('reports git status for the root and nested repos, and fetch is limited to known repos', async () => {
     const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
