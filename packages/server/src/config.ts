@@ -47,6 +47,9 @@ export function loadConfig(): AppConfig {
   _config = AppConfigSchema.parse(raw);
   const portOverride = Number(process.env['AI_OFFICE_PORT']);
   if (Number.isInteger(portOverride) && portOverride > 0) _config.server.port = portOverride;
+  // Same variable the Vite config reads, so a moved dev web port is trusted automatically
+  const webPortOverride = Number(process.env['AIOFFICE_WEB_PORT']);
+  if (Number.isInteger(webPortOverride) && webPortOverride > 0) _config.server.webPort = webPortOverride;
   const hostOverride = process.env['AI_OFFICE_HOST'];
   if (hostOverride) _config.server.host = hostOverride;
   if (_bootHost === undefined) _bootHost = _config.server.host;

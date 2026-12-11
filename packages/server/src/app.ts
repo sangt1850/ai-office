@@ -24,7 +24,7 @@ import { registerProbeGitRoutes } from './api/ops-probes-git.js';
 import { registerGitBranchRoutes } from './api/ops-git-branch.js';
 import { registerIssueRoutes } from './api/ops-issues.js';
 import { registerDocRoutes } from './api/docs.js';
-import { authorize, originAllowed } from './core/auth.js';
+import { authorize, loopbackUiOrigin, originAllowed } from './core/auth.js';
 
 /** Build the Fastify app without listening (used by index.ts and tests). */
 export async function buildApp(): Promise<FastifyInstance> {
@@ -46,11 +46,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
   });
 
-  // Only the local web UI may call the API from a browser.
+  // Only our own web UI (server port or the configured dev web port on loopback) may call the API cross-origin.
   await app.register(cors, {
     origin: (origin, cb) => {
       if (!origin) { cb(null, true); return; }
-      cb(null, /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
+      cb(null, loopbackUiOrigin(origin));
     },
   });
   await app.register(websocket);

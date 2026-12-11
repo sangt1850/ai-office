@@ -52,7 +52,7 @@ export async function listPorts(): Promise<PortRow[]> {
   }
   const byPid = new Map(rows.map((r) => [r.pid, r]));
   const prot = protectedPids(rows);
-  const appPort = loadConfig().server.port;
+  const { port: appPort, webPort } = loadConfig().server;
   const projects = listProjects().map((p) => ({ id: p.id, name: p.name, root: norm(path.resolve(p.rootPath)) }));
 
   return ports.map((p) => {
@@ -64,7 +64,8 @@ export async function listPorts(): Promise<PortRow[]> {
       const hit = cwd ? projects.find((pr) => norm(cwd).startsWith(pr.root)) : undefined;
       if (hit) owner = { kind: 'devserver', projectId: hit.id, projectName: hit.name, label: '폴더 기준 추정' };
     }
-    const reason = prot.get(p.pid) ?? (p.port === appPort ? 'AI Office 서버 포트' : null);
+    const reason = prot.get(p.pid)
+      ?? (p.port === appPort ? 'AI Office 서버 포트' : p.port === webPort ? 'AI Office 웹 화면 포트' : null);
     return { port: p.port, address: p.address, pid: p.pid, name: proc?.name ?? null, cmd: proc?.cmd ?? null, owner, protectedReason: reason };
   });
 }

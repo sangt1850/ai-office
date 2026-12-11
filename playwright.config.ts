@@ -25,7 +25,7 @@ export default defineConfig({
       url: `http://127.0.0.1:${API}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,
-      env: { E2E_API_PORT: API, ...(live ? { E2E_LIVE: '1' } : {}) },
+      env: { E2E_API_PORT: API, AIOFFICE_WEB_PORT: WEB, ...(live ? { E2E_LIVE: '1' } : {}) },
     },
     {
       command: `pnpm --filter web exec vite --port ${WEB} --strictPort`,

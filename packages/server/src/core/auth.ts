@@ -307,16 +307,36 @@ function safeEqual(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+/** Ports our own web UI is served from: the server itself and the Vite dev server. */
+export function uiPorts(): number[] {
+  const { port, webPort } = loadConfig().server;
+  return [port, webPort];
+}
+
+function urlPort(u: URL): number {
+  if (u.port) return Number(u.port);
+  return u.protocol === 'https:' ? 443 : 80;
+}
+
+/** A loopback origin (localhost, 127.0.0.1, [::1]) on one of our UI ports. */
+export function loopbackUiOrigin(origin: string, ports: number[] = uiPorts()): boolean {
+  let o: URL;
+  try { o = new URL(origin); } catch { return false; }
+  if (o.protocol !== 'http:' && o.protocol !== 'https:') return false;
+  const loopback = o.hostname === 'localhost' || o.hostname === '127.0.0.1' || o.hostname === '[::1]';
+  return loopback && ports.includes(urlPort(o));
+}
+
 /**
- * A browser may only open the WebSocket (terminal input!) from our own page.
- * Same host as the request, or the local Vite dev server.
+ * A browser may only open the WebSocket (terminal input!) from our own page:
+ * same host as the request, or a loopback origin on our UI ports (another local page must not).
  */
-export function originAllowed(origin: string | undefined, host: string | undefined): boolean {
+export function originAllowed(origin: string | undefined, host: string | undefined, ports: number[] = uiPorts()): boolean {
   if (!origin) return true; // non-browser clients
   let o: URL;
   try { o = new URL(origin); } catch { return false; }
   if (host && o.host === host) return true;
-  return o.hostname === 'localhost' || o.hostname === '127.0.0.1' || o.hostname === '[::1]';
+  return loopbackUiOrigin(origin, ports);
 }
 
 export function isLoopbackHost(host: string): boolean {

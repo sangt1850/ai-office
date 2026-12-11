@@ -34,12 +34,21 @@ describe('auth helpers', async () => {
     const noProxy = a.clientContext({ socketIp: '127.0.0.1', headers: { 'x-forwarded-for': '203.0.113.9' } }, { ...settings, behindProxy: false });
     expect(noProxy.local).toBe(true);
   });
-  it('allows WebSocket origins from the same host or local dev only', () => {
-    expect(a.originAllowed(undefined, 'x')).toBe(true);
-    expect(a.originAllowed('http://mini.local:4000', 'mini.local:4000')).toBe(true);
-    expect(a.originAllowed('http://localhost:5173', '127.0.0.1:4000')).toBe(true);
-    expect(a.originAllowed('https://evil.example', 'mini.local:4000')).toBe(false);
-    expect(a.originAllowed('not a url', 'x')).toBe(false);
+  it('allows WebSocket origins from the same host or our own UI ports on loopback only', () => {
+    const ports = [4000, 5173];
+    expect(a.originAllowed(undefined, 'x', ports)).toBe(true);
+    expect(a.originAllowed('http://mini.local:4000', 'mini.local:4000', ports)).toBe(true);
+    expect(a.originAllowed('http://localhost:5173', '127.0.0.1:4000', ports)).toBe(true);
+    expect(a.originAllowed('http://127.0.0.1:4000', '127.0.0.1:4000', ports)).toBe(true);
+    expect(a.originAllowed('http://[::1]:5173', '127.0.0.1:4000', ports)).toBe(true);
+    // Another local web page (other port) must not reach the terminals
+    expect(a.originAllowed('http://localhost:3000', '127.0.0.1:4000', ports)).toBe(false);
+    expect(a.originAllowed('http://127.0.0.1:8080', '127.0.0.1:4000', ports)).toBe(false);
+    expect(a.originAllowed('http://localhost', '127.0.0.1:4000', ports)).toBe(false);
+    expect(a.originAllowed('https://evil.example', 'mini.local:4000', ports)).toBe(false);
+    expect(a.originAllowed('not a url', 'x', ports)).toBe(false);
+    expect(a.loopbackUiOrigin('http://localhost:5190', [4110, 5190])).toBe(true);
+    expect(a.loopbackUiOrigin('http://localhost:5173', [4110, 5190])).toBe(false);
   });
 });
 
