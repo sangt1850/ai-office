@@ -4,6 +4,7 @@
  * known fields are validated, unknown fields are kept in `raw`.
  */
 import { z } from 'zod';
+import { maskSecretsDeep } from '../core/secret-mask.js';
 
 const CommonSchema = z.object({
   hook_event_name: z.string(),
@@ -56,23 +57,32 @@ export function parseHookInput(input: unknown): ParsedHookInput | null {
 
 const MAX_FIELD = 2000;
 
+/** Identifiers the status logic reads back; never rewritten by masking. */
+const ID_FIELDS = new Set(['hook_event_name', 'session_id', 'transcript_path', 'cwd', 'notification_type', 'tool_name', 'source', 'reason', 'permission_mode']);
+
+function clip(v: string, max: number): string {
+  return v.length > max ? v.slice(0, max) + '…' : v;
+}
+
 /**
  * Reduce a payload before storing it: drop tool output (can be huge or contain
- * secrets) and truncate long strings. Hook events are metadata; the transcript
- * stays the source of truth for content.
+ * secrets), mask credentials in every string (tool_input commands, prompts…;
+ * ARCHITECTURE 13) and truncate long strings. Hook events are metadata; the
+ * transcript stays the source of truth for content.
  */
 export function compactPayload(raw: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(raw)) {
+  for (const [k, rawValue] of Object.entries(raw)) {
     if (k === 'tool_response') continue;
+    const v = ID_FIELDS.has(k) ? rawValue : maskSecretsDeep(rawValue);
     if (k === 'last_assistant_message' || k === 'prompt') {
       out[k] = typeof v === 'string' ? v.slice(0, 500) : v;
       continue;
     }
-    if (typeof v === 'string') out[k] = v.length > MAX_FIELD ? v.slice(0, MAX_FIELD) + '…' : v;
+    if (typeof v === 'string') out[k] = clip(v, MAX_FIELD);
     else if (v && typeof v === 'object') {
       const json = JSON.stringify(v);
-      out[k] = json.length > MAX_FIELD ? json.slice(0, MAX_FIELD) + '…' : v;
+      out[k] = json.length > MAX_FIELD ? clip(json, MAX_FIELD) : v;
     } else out[k] = v;
   }
   return out;

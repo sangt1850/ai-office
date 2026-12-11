@@ -60,4 +60,29 @@ describe('compactPayload', () => {
     expect((c['big'] as string).length).toBeLessThan(2100);
     expect(c['tool_name']).toBe('Bash');
   });
+
+  it('masks secrets in stored strings but keeps ids', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.c2lnbmF0dXJlLXZhbHVl';
+    const c = compactPayload({
+      hook_event_name: 'PreToolUse',
+      session_id: '11111111-2222-3333-4444-555555555555',
+      cwd: 'C:/work/proj',
+      tool_input: {
+        command: 'ANTHROPIC_API_KEY=sk-ant-abcdefghijklmnopqrstuvwxyz curl -H "Authorization: Bearer abcdefghijkl" https://x',
+        args: ['mysql --password hunter22', `token=${jwt}`],
+        env: 'export DB_PASSWORD="p@ss w0rd"; mysql -u root -psecret',
+        url: 'postgres://admin:topsecret@db.local/app',
+      },
+      prompt: 'my key is ghp_abcdefghijklmnopqrstuvwxyz0123 and AKIAABCDEFGHIJKLMNOP',
+    });
+    const stored = JSON.stringify(c);
+    for (const secret of ['sk-ant-abcdef', 'abcdefghijkl"', 'hunter22', jwt, 'p@ss w0rd', 'topsecret', 'ghp_abc', 'AKIAABCD']) {
+      expect(stored).not.toContain(secret);
+    }
+    expect(stored).toContain('ANTHROPIC_API_KEY=***');
+    expect(stored).toContain('DB_PASSWORD=***');
+    expect(stored).toContain('mysql -u root'); // ordinary text survives
+    expect(c['session_id']).toBe('11111111-2222-3333-4444-555555555555');
+    expect(c['cwd']).toBe('C:/work/proj');
+  });
 });
