@@ -106,8 +106,15 @@ export function OfficeView() {
     s.state !== 'ended' && (office.projects === 'all' || office.projects.includes(s.projectId)),
   ), [statuses, office.projects]);
 
+  /** Open terminals (any project), so seats of terminals hidden by the filter are kept */
+  const alive = useMemo(() => new Set(Object.values(statuses).filter((s) => s.state !== 'ended').map((s) => s.ptyId)), [statuses]);
+
   const seats: Seat[] = useMemo(() => {
-    const map = assignSeats(live, remembered.current);
+    const shown = new Set(live.map((s) => s.ptyId));
+    const reserved = new Set(Object.entries(remembered.current)
+      .filter(([id]) => alive.has(id) && !shown.has(id))
+      .map(([, seat]) => seat));
+    const map = assignSeats(live, remembered.current, reserved);
     return live.map((s) => {
       const project = names.get(s.projectId) ?? '프로젝트';
       return {
@@ -118,15 +125,21 @@ export function OfficeView() {
         title: office.label === 'project' ? project : `${project}·${s.index}`,
       };
     });
-  }, [live, names, office.label]);
+  }, [live, names, office.label, alive]);
 
-  // Remember seats across reloads (skip the empty list seen before statuses load)
+  // Remember seats across reloads (skip the empty list seen before statuses load). Merge, so terminals
+  // hidden by the project filter keep their seats; drop terminals that are gone and seats now taken.
   useEffect(() => {
     if (seats.length === 0) return;
-    const next = Object.fromEntries(seats.map((s) => [s.status.ptyId, s.seat]));
+    const taken = new Set(seats.map((s) => s.seat));
+    const next: Record<string, number> = {};
+    for (const [id, seat] of Object.entries(remembered.current)) {
+      if (alive.has(id) && !taken.has(seat)) next[id] = seat;
+    }
+    for (const s of seats) next[s.status.ptyId] = s.seat;
     remembered.current = next;
     saveSeats(next);
-  }, [seats]);
+  }, [seats, alive]);
 
   const sync = useCallback(() => {
     const scene = sceneRef.current;

@@ -45,9 +45,11 @@ export function urgency(s: TerminalStatus): number {
 export function assignSeats(
   terminals: Pick<TerminalStatus, 'ptyId' | 'projectId' | 'index'>[],
   remembered: Record<string, number>,
+  /** Seats kept for terminals that exist but are not shown (project filter); never handed out. */
+  reserved: ReadonlySet<number> = new Set(),
 ): Record<string, number> {
   const out: Record<string, number> = {};
-  const used = new Set<number>();
+  const used = new Set<number>(reserved);
   for (const t of terminals) {
     const seat = remembered[t.ptyId];
     if (seat !== undefined && seat >= 1 && !used.has(seat)) {

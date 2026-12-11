@@ -1,6 +1,6 @@
 /**
  * One shared WebSocket for the whole app. Components subscribe to messages and
- * send through it. Reconnects automatically and tells listeners when it opens
+ * send through it. Reconnects automatically (backing off up to 15s) and tells listeners when it opens
  * so terminals can re-attach.
  */
 export type WsMessage = { type: string; [key: string]: unknown };
@@ -13,6 +13,10 @@ const statusListeners = new Set<(open: boolean) => void>();
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
 let started = false;
+/** Reconnect delay: doubles after each failed attempt up to the cap, back to the base once a socket opens. */
+const RETRY_BASE_MS = 1500;
+const RETRY_MAX_MS = 15_000;
+let retryDelay = RETRY_BASE_MS;
 
 function url(): string {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -23,6 +27,7 @@ function connect(): void {
   const ws = new WebSocket(url());
   socket = ws;
   ws.onopen = () => {
+    retryDelay = RETRY_BASE_MS;
     for (const l of statusListeners) l(true);
     for (const l of openListeners) l();
   };
@@ -37,7 +42,9 @@ function connect(): void {
   ws.onclose = () => {
     if (socket === ws) socket = null;
     for (const l of statusListeners) l(false);
-    retry = setTimeout(connect, 1500);
+    if (!started) return;
+    retry = setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
   };
   ws.onerror = () => ws.close();
 }
@@ -51,6 +58,8 @@ export function startWs(): void {
 export function stopWs(): void {
   started = false;
   if (retry) clearTimeout(retry);
+  retry = null;
+  retryDelay = RETRY_BASE_MS;
   socket?.close();
 }
 
