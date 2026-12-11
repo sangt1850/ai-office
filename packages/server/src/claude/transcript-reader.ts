@@ -125,6 +125,17 @@ function promptOf(o: Record<string, unknown>): string | null {
   return trimmed;
 }
 
+const COMMAND_NAME = /<command-name>\/?([A-Za-z0-9._:-]{1,80})<\/command-name>/;
+
+/** `/name` when this user line is a slash command the user typed. */
+export function commandNameOf(o: Record<string, unknown>): string | null {
+  const msg = o['message'] as Record<string, unknown> | undefined;
+  const c = msg?.['content'];
+  const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p as Record<string, unknown>)['text']).filter((t): t is string => typeof t === 'string').join('\n') : '';
+  const m = COMMAND_NAME.exec(text);
+  return m ? m[1]! : null;
+}
+
 export interface ParseResult { stats: SessionStats; timeline: TimelineItem[]; tools: Map<string, { name: string; input: unknown; result: string; isError: boolean; denial: string | null }> }
 
 /** Stream a transcript file. `keepDetail` keeps full tool input/result for one lookup. */
@@ -160,6 +171,12 @@ export async function parseTranscript(file: string, opts: { timelineLimit?: numb
     if (!KNOWN_TYPES.has(type)) { stats.unknownTypes[type] = (stats.unknownTypes[type] ?? 0) + 1; continue; }
 
     if (type === 'user') {
+      // A slash command typed by the user (`/commit-msg`) is recorded as <command-name>; count it like a skill call
+      const typed = commandNameOf(o);
+      if (typed) {
+        const s = stats.skillsUsed[typed] ?? { count: 0, last: null };
+        stats.skillsUsed[typed] = { count: s.count + 1, last: at ?? s.last };
+      }
       const p = promptOf(o);
       if (p) {
         stats.turns++;

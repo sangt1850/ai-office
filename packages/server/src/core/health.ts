@@ -60,7 +60,8 @@ export async function healthReport(): Promise<Finding[]> {
   const out: Finding[] = [];
   const projects = listProjects();
   const rulesByConfig = new Map<string, Map<string, { line: string; projects: Map<string, { id: string; name: string; key: string }> }>>();
-  const globalChecked = new Set<string>();
+  /** global skills/commands are judged once per account folder, on the usage of all its projects */
+  const globalUsage = new Map<string, { sessions: number; used: Set<string>; projects: string[]; projectId: string }>();
 
   for (const p of projects) {
     if (!fs.existsSync(p.rootPath)) continue;
@@ -85,8 +86,9 @@ export async function healthReport(): Promise<Finding[]> {
       }
     }
     if (usage && usage.sessions > 0) {
-      for (const f of files.filter((x) => x.kind === 'skill' && x.name && oldEnough(x))) {
-        if (!usage.skills[f.name!]) out.push({ fingerprint: `unused-skill:${p.id}:${f.key}`, type: 'unused-skill', projectId: p.id, projectName: p.name, targetKey: f.key, message: `스킬 /${f.name} · ${UNUSED_DAYS}일 동안 사용 0회`, note: null, proposable: true });
+      for (const f of files.filter((x) => (x.kind === 'skill' || x.kind === 'command') && x.name && oldEnough(x))) {
+        const what = f.kind === 'skill' ? '스킬' : '명령';
+        if (!usage.skills[f.name!]) out.push({ fingerprint: `unused-skill:${p.id}:${f.key}`, type: 'unused-skill', projectId: p.id, projectName: p.name, targetKey: f.key, message: `${what} /${f.name} · ${UNUSED_DAYS}일 동안 사용 0회`, note: null, proposable: true });
       }
     }
     try {
@@ -96,12 +98,20 @@ export async function healthReport(): Promise<Finding[]> {
       }
     } catch { /* invalid settings */ }
 
-    // global skills of this account: check once per config dir
-    if (!globalChecked.has(configDir) && usage && usage.sessions > 0) {
-      globalChecked.add(configDir);
-      for (const f of listGlobalFiles(configDir).filter((x) => x.kind === 'skill' && x.name && oldEnough(x))) {
-        if (!usage.skills[f.name!]) out.push({ fingerprint: `unused-skill:global:${configDir}:${f.key}`, type: 'unused-skill', projectId: p.id, projectName: '전역', targetKey: f.key, message: `전역 스킬 ${f.name} · ${p.name}에서 ${UNUSED_DAYS}일 동안 사용 0회`, note: '다른 프로젝트에서는 쓰일 수 있습니다', proposable: true });
-      }
+    if (usage && usage.sessions > 0) {
+      const g = globalUsage.get(configDir) ?? { sessions: 0, used: new Set<string>(), projects: [], projectId: p.id };
+      g.sessions += usage.sessions;
+      for (const name of Object.keys(usage.skills)) g.used.add(name);
+      g.projects.push(p.name);
+      globalUsage.set(configDir, g);
+    }
+  }
+
+  for (const [configDir, g] of globalUsage) {
+    for (const f of listGlobalFiles(configDir).filter((x) => (x.kind === 'skill' || x.kind === 'command') && x.name && oldEnough(x))) {
+      if (g.used.has(f.name!)) continue;
+      const what = f.kind === 'skill' ? '전역 스킬' : '전역 명령';
+      out.push({ fingerprint: `unused-skill:global:${configDir}:${f.key}`, type: 'unused-skill', projectId: g.projectId, projectName: '전역', targetKey: f.key, message: `${what} /${f.name} · 등록한 프로젝트 전체(${g.projects.join(', ')})에서 ${UNUSED_DAYS}일 동안 사용 0회`, note: '앱에 등록하지 않은 폴더에서 쓰일 수 있습니다', proposable: true });
     }
   }
 
