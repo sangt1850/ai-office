@@ -3,6 +3,7 @@ import { useAppStore } from '../../stores/app';
 import { harnessApi, apiError, type FileList, type FileView, type Issue, type Target, SCOPE_LABEL } from '../../lib/harness';
 import { ScopeBadge } from '../DiffDialog';
 import { CodeArea, IssueList, MarkdownPreview, useApply, toScope, Btn } from './common';
+import { AskDialog, type AskRequest } from './AskDialog';
 import { AssistPanel } from './AssistPanel';
 
 interface Props {
@@ -60,6 +61,7 @@ export function MemoryEditor({ target, layer, files, reload }: Props) {
   const [section, setSection] = useState<string>('');
   const [rule, setRule] = useState('');
   const [assistOpen, setAssistOpen] = useState(false);
+  const [ask, setAsk] = useState<AskRequest | null>(null);
   const [aiMarked, setAiMarked] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { open, dialog } = useApply(target, files.runningTerminals);
@@ -120,6 +122,7 @@ export function MemoryEditor({ target, layer, files, reload }: Props) {
               <button role="tab" aria-selected={tab === 'preview'} onClick={() => setTab('preview')}>미리보기</button>
             </div>
             {!assistOpen && <Btn onClick={() => setAssistOpen(true)}>Claude에게 수정 요청</Btn>}
+            {target.projectId && file && <Btn onClick={() => setAsk({ projectId: target.projectId!, title: `${file.key.replace(/^[a-z]+:/, '')} 터미널에서 고치기`, request: '', keys: [file.key] })} testId="editor-ask">터미널에서 맡기기</Btn>}
             <Btn kind="ghost" disabled={!dirty} onClick={() => { if (file) { setDraft(file.text); setAiMarked(null); } }}>되돌리기</Btn>
             <Btn kind="primary" disabled={!dirty} onClick={save}>변경 확인</Btn>
           </div>
@@ -175,6 +178,7 @@ export function MemoryEditor({ target, layer, files, reload }: Props) {
         </div>
       )}
       {dialog}
+      {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
     </div>
   );
 }

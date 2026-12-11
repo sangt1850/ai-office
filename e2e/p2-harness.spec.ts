@@ -16,7 +16,7 @@ function seed(dir: string) {
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# 프로젝트\n\n## 명령\n- pnpm test\n- pnpm deploy\n\n## 규칙\n- DTO는 dto 폴더에 둔다\n');
 }
 
-test('overview: cards, warnings link to the editor, write-mode toggle, terminal stays mounted', async ({ page, request }) => {
+test('map: memory and tokens, warnings link to the editor, write-mode toggle, terminal stays mounted', async ({ page, request }) => {
   const p = await createProject(request, '개요테스트', { harnessMode: 'team' });
   seed(p.rootPath);
   await page.goto('/');
@@ -24,8 +24,8 @@ test('overview: cards, warnings link to the editor, write-mode toggle, terminal 
   await expect(xterm(page)).toContainText('FAKE-TTY', { timeout: 15_000 });
   await page.getByRole('tab', { name: '하네스' }).click();
 
-  await expect(page.getByTestId('card-memory')).toContainText('8줄');
-  await expect(page.getByTestId('card-memory')).toContainText('경고 있음');
+  await expect(page.getByTestId('map-memory-card')).toContainText('CLAUDE.md');
+  await expect(page.getByTestId('map-tokens')).toContainText('토큰');
   await expect(page.getByTestId('harness-nav-memory')).toContainText('⚠ 1');
   const issue = page.getByTestId('overview-issue').first();
   await expect(issue).toContainText('deploy');
@@ -232,7 +232,8 @@ test('commands: project and global commands are listed, edited without adding fr
     await openHarness(page, '명령테스트');
     // the harness menu no longer carries a project switcher
     await expect(page.getByLabel('프로젝트 상태')).toHaveCount(0);
-    await expect(page.getByTestId('card-skills')).toContainText('명령 1');
+    await expect(page.getByTestId('map-skill-card')).toContainText('/weekly-report');
+    await expect(page.getByTestId('map-skill-card')).toContainText('/commit-msg');
     await page.getByTestId('harness-nav-skills').click();
     await expect(page.getByTestId('command-commit-msg')).toBeVisible();
     await expect(page.getByTestId('command-weekly-report')).toBeVisible();

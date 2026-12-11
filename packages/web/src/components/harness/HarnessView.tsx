@@ -12,7 +12,7 @@ import { HooksView } from './HooksView';
 import { BootstrapView } from './BootstrapView';
 
 export const HARNESS_MENU: Array<{ id: HarnessSection; label: string }> = [
-  { id: 'overview', label: '개요' },
+  { id: 'overview', label: '지도' },
   { id: 'memory', label: 'CLAUDE.md' },
   { id: 'skills', label: '스킬' },
   { id: 'settings', label: '설정·권한' },

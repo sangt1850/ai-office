@@ -70,7 +70,7 @@ test('register → Bootstrap: scan, choose files, Claude polish, apply, done', a
   await expect(page.getByTestId('bootstrap-file')).toHaveCount(1);
   await expect(page.getByTestId('bootstrap-file')).toContainText('settings.local.json');
   await page.getByRole('button', { name: '취소' }).click();
-  await expect(page.getByRole('heading', { name: '하네스 개요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '하네스 지도' })).toBeVisible();
 });
 
 test('hook library: toggle guards, configure test gate command, fired count, custom hooks table', async ({ page, request }) => {

@@ -7,15 +7,15 @@ import { SkillsView } from './harness/SkillsView';
 import { SettingsPerm } from './harness/SettingsPerm';
 import { HistoryView } from './harness/HistoryView';
 import type { Target } from '../lib/harness';
-import { LibraryView } from './LibraryView';
+import { AccountsCompare } from './harness/AccountsCompare';
 
-type Section = 'memory' | 'skills' | 'settings' | 'history' | 'library';
+type Section = 'memory' | 'skills' | 'settings' | 'history' | 'accounts';
 const MENU: Array<{ id: Section; label: string }> = [
   { id: 'memory', label: 'CLAUDE.md' },
   { id: 'skills', label: '스킬' },
   { id: 'settings', label: '설정·권한' },
   { id: 'history', label: '변경 이력' },
-  { id: 'library', label: '내 라이브러리' },
+  { id: 'accounts', label: '계정 비교' },
 ];
 
 /** 내 하네스: the global (~/.claude) layer of one account. */
@@ -73,7 +73,7 @@ export function GlobalView() {
               {section === 'skills' && <SkillsView target={target} layer="global" files={files} reload={reload} />}
               {section === 'settings' && <SettingsPerm target={target} layer="global" files={files} reload={reload} />}
               {section === 'history' && <HistoryView target={target} files={files} />}
-              {section === 'library' && <LibraryView />}
+              {section === 'accounts' && <AccountsCompare />}
             </div>
           )}
         </div>

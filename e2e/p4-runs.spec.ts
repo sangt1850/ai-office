@@ -69,7 +69,7 @@ test('usage feeds the harness screens (skill used, weekly denials)', async ({ pa
   await page.goto('/');
   await page.getByTestId('project-사용통계').click();
   await page.getByRole('tab', { name: '하네스' }).click();
-  await expect(page.getByTestId('card-settings')).toContainText('이번 주 거부 1회');
+  await expect(page.getByTestId('map-permissions')).toContainText('이번 주 거부 1회');
   await page.getByTestId('harness-nav-skills').click();
   await expect(page.getByTestId('skill-used-commit-msg')).toContainText('1회');
   await expect(page.getByTestId('skill-used-api')).toContainText('사용 없음');

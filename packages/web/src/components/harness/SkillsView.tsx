@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { harnessApi, apiError, parseDoc, buildDoc, EMPTY_HASH, type FileList, type FileView, type Target } from '../../lib/harness';
 import { ScopeBadge } from '../DiffDialog';
 import { CodeArea, IssueList, useApply, toScope, Btn, SectionHeader } from './common';
+import { AskDialog, type AskRequest } from './AskDialog';
 import { AssistPanel } from './AssistPanel';
 import { useUsage } from '../../lib/usage';
-import { api } from '../../api/client';
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
@@ -97,8 +97,8 @@ function SkillEditor({ target, layer, files, reload, fileKey, create, readOnly, 
   const [tab, setTab] = useState<'form' | 'raw'>('form');
   const [issues, setIssues] = useState<FileView['issues']>([]);
   const [assistOpen, setAssistOpen] = useState(false);
+  const [ask, setAsk] = useState<AskRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
   const { open, dialog } = useApply(target, files.runningTerminals);
 
   const load = () => {
@@ -145,15 +145,6 @@ function SkillEditor({ target, layer, files, reload, fileKey, create, readOnly, 
     });
   }
 
-  async function saveToLibrary() {
-    if (!file?.name) return;
-    try {
-      await api('/api/library', { method: 'POST', body: JSON.stringify({ kind: 'skill', name: file.name, fromKey: file.key, ...target }) });
-      setError(null);
-      setSaved(`라이브러리에 /${file.name}을(를) 저장했습니다`);
-    } catch (e) { setError(apiError(e).message); }
-  }
-
   function remove() {
     if (!file) return;
     open({
@@ -173,14 +164,13 @@ function SkillEditor({ target, layer, files, reload, fileKey, create, readOnly, 
               <button role="tab" aria-selected={tab === 'raw'} onClick={() => setTab('raw')}>원문</button>
             </div>
           )}
-          {!create && !readOnly && !isCommand && <Btn onClick={() => void saveToLibrary()}>라이브러리에 저장</Btn>}
           {!create && !readOnly && <Btn kind="danger" onClick={remove}>삭제</Btn>}
           {!readOnly && !assistOpen && <Btn onClick={() => setAssistOpen(true)}>Claude에게 수정 요청</Btn>}
+            {target.projectId && file && !readOnly && <Btn onClick={() => setAsk({ projectId: target.projectId!, title: `${file.key.replace(/^[a-z]+:/, '')} 터미널에서 고치기`, request: '', keys: [file.key] })} testId="editor-ask">터미널에서 맡기기</Btn>}
           {!readOnly && <Btn kind="primary" disabled={!dirty} onClick={save}>{create ? '만들기' : '변경 확인'}</Btn>}
         </SectionHeader>
         {readOnly && <div className="px-3 py-2 rounded-lg bg-teal-950/50 border border-teal-900 text-[14px] text-teal-100">{isCommand ? '전역 명령입니다. 모든 프로젝트에서 /이름으로 쓸 수 있습니다. 내 하네스에서 편집하세요.' : '전역 스킬입니다. 같은 이름이면 전역 스킬이 프로젝트 스킬보다 우선합니다. 내 하네스에서 편집하세요.'}</div>}
         {error && <div role="alert" className="px-3 py-2 rounded-lg bg-red-950 border border-red-800 text-[14px] text-red-200">{error}</div>}
-        {saved && <div role="status" className="px-3 py-2 rounded-lg bg-emerald-950 border border-emerald-800 text-[14px] text-emerald-100">{saved}</div>}
         {tab === 'form' && !doc.error && (
           <div className="space-y-4 max-w-[860px]">
             <label className="flex flex-col gap-1.5 text-[14px] text-zinc-300">이름 (명령어)
@@ -207,6 +197,7 @@ function SkillEditor({ target, layer, files, reload, fileKey, create, readOnly, 
         </div>
       )}
       {dialog}
+      {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
     </div>
   );
 }

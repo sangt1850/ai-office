@@ -100,8 +100,49 @@ export interface StoreItem {
 
 export const EMPTY_HASH = 'e3b0c44298fc1c149afbf4c8996fb924';
 
+/** Harness map: what Claude Code reads in a project (server core/harness/map.ts) */
+export type MapGroup = 'memory' | 'skill' | 'hook' | 'permission' | 'mcp' | 'plugin';
+export type MapLoad = 'always' | 'folder' | 'call' | 'none';
+export interface MapItem {
+  id: string;
+  group: MapGroup;
+  label: string;
+  detail: string | null;
+  key: string | null;
+  source: 'global' | 'team' | 'personal' | 'plugin' | 'app';
+  load: MapLoad;
+  tokens: number;
+  exists: boolean;
+  usage: { count: number; last: string | null } | null;
+  changedOutsideApp: boolean;
+  mtime: string | null;
+  note: string | null;
+  parent: string | null;
+}
+export interface HarnessMap {
+  configDir: string;
+  items: MapItem[];
+  totals: { alwaysTokens: number; folderTokens: number; usageDays: number; sessions: number };
+  permissions: { allow: number; ask: number; deny: number; defaultMode: string | null; denials7d: number | null };
+  errors: Array<{ key: string; message: string }>;
+}
+
+export interface AskResult { prompt: string; full: string; file: string | null; terminal: { ptyId: string } | null }
+
+export type ComparedFile = 'CLAUDE.md' | 'settings.json';
+export interface AccountDir {
+  configDir: string;
+  isDefault: boolean;
+  accounts: Array<{ id: string | null; name: string }>;
+  files: Record<ComparedFile, { exists: boolean; hash: string; lines: number; mtime: string | null; link: boolean }>;
+}
+
 export const harnessApi = {
   files: (t: Target) => api<FileList>(`/api/harness/files?${qs(t)}`),
+  map: (t: Target) => api<HarnessMap>(`/api/harness/map?${qs(t)}`),
+  ask: (body: { projectId: string; request: string; keys?: string[]; proposalId?: number | null; open: boolean }) =>
+    api<AskResult>('/api/harness/ask-terminal', { method: 'POST', body: JSON.stringify(body) }),
+  accountsCompare: () => api<{ dirs: AccountDir[]; differs: ComparedFile[] }>('/api/harness/accounts-compare'),
   file: (t: Target, key: string) => api<FileView>(`/api/harness/file?${qs(t, { key })}`),
   validate: (t: Target, key: string, text: string) => api<{ issues: Issue[] }>('/api/harness/validate', { method: 'POST', body: JSON.stringify({ ...t, key, text }) }),
   write: (t: Target, key: string, text: string | null, expectedHash: string, reason: string, source = 'manual') =>

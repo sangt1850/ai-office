@@ -9,6 +9,10 @@ import {
 import { assistTurn, threadMessages, clearThread } from '../core/harness/assist.js';
 import { classifyKey } from '../core/harness/files.js';
 import { exportBundle, parseBundle, previewImport } from '../core/harness/transfer.js';
+import { harnessMap } from '../core/harness/map.js';
+import { prepareAsk } from '../core/harness/ask.js';
+import { compareAccounts } from '../core/harness/accounts.js';
+import { terminalService } from '../core/terminal-service.js';
 
 const Target = z.object({
   projectId: z.string().optional(),
@@ -37,6 +41,31 @@ function q(req: { query: unknown }) {
 }
 
 export function registerHarnessRoutes(app: FastifyInstance): void {
+  app.get('/api/harness/map', async (req, reply) => {
+    try { return await harnessMap(contextFor(q(req))); } catch (e) { return fail(reply, e); }
+  });
+
+  // Ask Claude in a new terminal to change the harness (the app does not write; Claude does, with the user approving)
+  app.post('/api/harness/ask-terminal', async (req, reply) => {
+    try {
+      const b = z.object({
+        projectId: z.string().min(1),
+        request: z.string().min(1).max(20_000),
+        keys: z.array(z.string()).max(50).default([]),
+        proposalId: z.number().int().positive().nullable().default(null),
+        open: z.boolean().default(true),
+      }).parse(req.body ?? {});
+      const prep = prepareAsk(contextFor({ projectId: b.projectId }), b);
+      if (!b.open) return { ...prep, terminal: null };
+      const terminal = terminalService.create(b.projectId, { cols: 120, rows: 30, initialPrompt: prep.prompt });
+      return { ...prep, terminal };
+    } catch (e) { return fail(reply, e); }
+  });
+
+  app.get('/api/harness/accounts-compare', async (_req, reply) => {
+    try { return compareAccounts(); } catch (e) { return fail(reply, e); }
+  });
+
   app.get('/api/harness/files', async (req, reply) => {
     try { return listFiles(contextFor(q(req))); } catch (e) { return fail(reply, e); }
   });
